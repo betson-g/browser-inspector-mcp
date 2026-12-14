@@ -114,13 +114,13 @@ Tested against Tailwind (JIT and v4), CSS Modules (Next.js), and Emotion.
 
 ## Which Chrome the tool uses
 
-The tool runs in one of two modes and picks automatically. Every response says which mode it used.
+The tool picks one of two modes automatically, and every response says which one it used.
 
 **Managed (default, no setup).** The tool starts its own headless Chrome at 1440×900 and opens whatever URL you give it. Screenshots won't match your window size, but `dom`, `styles`, and `diff` are accurate either way.
 
 **Attached (opt-in).** The tool connects to a Chrome window you launched with a debug port, so it sees your real viewport, your current route, and pages you've signed into.
 
-Since Chrome 136, Chrome ignores `--remote-debugging-port` on your default profile ([Chrome's security change](https://developer.chrome.com/blog/remote-debugging-port)). Attached mode therefore needs a separate profile: a second Chrome you keep for debugging, where you sign in once and stay signed in. Launch it like this and leave it running:
+Since Chrome 136, Chrome ignores `--remote-debugging-port` on your default profile ([Chrome's security change](https://developer.chrome.com/blog/remote-debugging-port)), so attached mode needs a second Chrome profile you keep for debugging. Sign in there once and you stay signed in. Launch it like this and leave it running:
 
 **macOS**
 ```bash
@@ -141,7 +141,7 @@ google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/.chrome-debug-
   --user-data-dir=%LOCALAPPDATA%\chrome-debug-profile
 ```
 
-Without `--user-data-dir`, Chrome silently ignores the debug port and the tool falls back to managed. Use a folder that persists, not `/tmp`, or the profile starts blank every time.
+Without `--user-data-dir`, the tool quietly falls back to managed. Use a folder that persists, not `/tmp`, or the profile starts blank every time.
 
 In attached mode, if you pass a `url` that doesn't match an open tab, the tool inspects your active tab and warns you. Pass `openInNewTab: true` to open the URL in a new tab instead.
 
