@@ -25,7 +25,7 @@
       <h1>Google shipped it, so I'm stopping</h1>
       <p class="essay-meta">December 14, 2026 · Betson George</p>
 
-      <p>I'm parking browser-inspector-mcp. The package stays on npm and keeps working, but I'm not adding features. Google's Chrome DevTools team shipped the thing this tool existed for, and their version will be better maintained than mine. Here's what it was, what it did, and what I'd use now.</p>
+      <p>I'm parking browser-inspector-mcp. The package stays on npm and keeps working, but I'm not adding features. Google's Chrome DevTools team shipped the thing this tool existed for, and their version will be better maintained than mine.</p>
 
       <h2>Why I built it</h2>
       <p>In March I was fixing a dropdown in a React component library with an AI coding tool. The fix kept not working. After several rounds I opened DevTools, copied the element, and pasted it into the chat. The AI had been styling <code>.ant-menu-item</code>. The browser had rendered <code>.ant-dropdown-menu-item</code>: the same Ant Design component, with different class names inside a dropdown.</p>
@@ -42,7 +42,7 @@
         <li>A stranger asked how it handled sandboxing. Answering honestly turned up a real problem, and v3.0.1 fixed it.</li>
       </ul>
       <p>Those are small numbers, and that's fine. It was a tool for my own process, and it worked there: I logged five real debugging sessions where the AI kept fixing the wrong element until the inspector showed it the right one.</p>
-      <p>The best lesson came from something I nearly got wrong. Version 3 was supposed to inspect the Chrome you already use. Halfway through testing, Chrome refused. Since Chrome 136, the debug port is ignored on your everyday profile, a security change that stops malware from driving logged-in browsers. I found out after six attempts and one scare where it looked like 88 open tabs had vanished. (They hadn't.) The pitch changed to a dedicated debug profile, and the docs said so plainly.</p>
+      <p>Version 3 was supposed to inspect the Chrome you already use. Halfway through testing, Chrome refused. Since Chrome 136, the debug port is ignored on your everyday profile, a security change that stops malware from driving logged-in browsers. I found out after six attempts and one scare where it looked like 88 open tabs had vanished. (They hadn't.) The pitch changed to a dedicated debug profile, and the docs said so plainly.</p>
 
       <h2>What changed</h2>
     <figure>
@@ -89,7 +89,7 @@
     </figure>
 
       <p>On November 23, Google closed that feature request. Chrome DevTools MCP's <code>get_css_styles</code> returns matched rules in cascade order, marks overridden declarations, resolves CSS variables, and shows source line numbers. Since Chrome 144 it can also attach to your everyday Chrome after a permission prompt, which Chrome 136 had made impossible for my tool.</p>
-      <p>The rest of my roadmap filled up too. Clicking and hovering are in Google's tool. Editing the UI visually and having the code written is what Onlook, Stagewise, Frontman, and two YC startups, Inspector and JSX Tool, now do. Pointing at an element and sending it to your agent is what Agentation and MCP Pointer do.</p>
+      <p>The rest of my roadmap exists elsewhere now too: clicking and hovering in Google's tool, visual editing in Onlook, Stagewise, Inspector, and JSX Tool, and point-and-send in Agentation.</p>
       <p>Two things here still aren't covered elsewhere: inspecting by CSS selector in one call, and the before/after diff. Neither is worth a second tool.</p>
 
       <h2>What I'd use now</h2>
@@ -108,7 +108,7 @@
 
       <h2>What I'm keeping</h2>
       <p>The habit: look at what the browser built, change the rule that's actually winning, and check again before calling it fixed. I wrote it up as a skill, <a href="https://github.com/betson-g/browser-inspector-mcp/blob/main/skill/inspect-before-css/SKILL.md">inspect-before-css</a>.</p>
-      <p>Then I tested it. I planted a CSS bug and gave Claude Google's tool, once with the skill and once without. Both runs inspected the page, found both causes, fixed them, and checked the result in the browser. In my test, the agent already had the habit. So the skill is a checklist, not a product. That's fine. The habit was always the point.</p>
+      <p>Then I tested it. I planted a CSS bug and gave Claude Google's tool, once with the skill and once without. Both runs inspected the page, found both causes, fixed them, and checked the result in the browser. In my test, the agent already had the habit. So the skill is a checklist, and that's fine.</p>
 
       <h2>What's next</h2>
       <p>I'll keep building. Two gaps I'm still watching: tools like this only work in Chromium, so Safari and Firefox are still guesswork, and nothing mature yet checks the rendered page against a design system. If either becomes a real problem in my own work, I'll start there.</p>

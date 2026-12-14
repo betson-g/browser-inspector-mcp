@@ -79,7 +79,7 @@ The AI looks at text that appears bold in a screenshot. It assumes `font-weight`
 
 **The pattern underneath all three**
 
-Construction has the as-built drawing. Medicine has the examination before prescription. Tailoring has the fitting. Every robust system that deals with the gap between *what you think is true* and *what is actually true* has invented the same mechanism: a verification step before action, not after.
+Construction has the as-built drawing. Medicine has the examination before prescription. Tailoring has the fitting. Every system that deals with the gap between *what you think is true* and *what is actually true* has invented the same mechanism: a verification step before action, not after.
 
 ---
 
@@ -165,28 +165,9 @@ In v3.0 the tool gained an **attached mode**: instead of launching its own headl
 
 ## Where it landed (December 2026)
 
-*The short version is on the site: [Google shipped it, so I'm stopping](https://betson-g.github.io/browser-inspector-mcp/parked.html).*
+On November 23, 2026, Google closed [issue #86](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/86), the feature request this project started from. Chrome DevTools MCP's `get_css_styles` now does what the `styles` action does, and the rest of the roadmap above exists in other tools. I parked the project and turned its debugging habit into a skill, [inspect-before-css](skill/inspect-before-css/SKILL.md).
 
-The tool did its job for eight months. On November 23, 2026, Google closed [issue #86](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/86), the feature request this project started from. Chrome DevTools MCP's `get_css_styles` now returns matched rules in cascade order, marks overridden declarations, resolves CSS variables, and shows source line numbers. Since Chrome 144 it can also attach to your everyday Chrome after a permission prompt, which Chrome 136 had made impossible for this tool.
-
-The roadmap above filled up too, mostly by other people:
-
-- **Interaction primitives:** Chrome DevTools MCP has `click`, `hover`, `type_text`, and `drag`.
-- **Live style injection and the edit loop:** Onlook, Stagewise, Frontman, Inspector, and JSX Tool all let you change the UI visually and write the code. Three of them are YC companies.
-- **Browser extension handoff:** Agentation, MCP Pointer, and Chrome DevTools MCP's own DevTools comments let you point at an element and send it to the agent.
-
-Usage told the same story: about 1,900 npm downloads in nine months, mostly around releases, 6 GitHub stars, and no issues filed.
-
-So I parked it. The package stays published and keeps working. What's still unique (one call by CSS selector, and the before/after `diff`) doesn't justify a second tool for most people.
-
-The part worth keeping is the habit, so I turned it into a skill: [inspect-before-css](skill/inspect-before-css/SKILL.md). It teaches an agent to find the real element, read the cascade, change the winning rule, and check the browser before saying it's fixed, using whichever browser tool is installed. The checks in it come from the incidents that started this project. When I tested it against Claude with Chrome DevTools MCP, the agent inspected and verified with or without the skill, so it's a checklist, not a product.
-
-Two gaps I'm still watching:
-
-- **Safari and Firefox.** Every CDP tool, this one and Google's included, is Chromium-only.
-- **Design-system checks on the rendered page.** Is this element using tokens or hardcoded values, and does it match the Figma file? A couple of early tools exist; nothing is mature yet.
-
-For a designer, the useful outcome isn't the npm package. I spotted a real gap in March, shipped a working fix in days, and the Chrome DevTools team shipped the same capability eight months later.
+The full write-up, with usage numbers and what I'd use instead: [Google shipped it, so I'm stopping](https://betson-g.github.io/browser-inspector-mcp/parked.html).
 
 ---
 

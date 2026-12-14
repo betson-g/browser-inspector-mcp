@@ -38,7 +38,6 @@
     <p class="lede">An MCP server that gives AI coding tools what you get in DevTools: the class names the browser actually rendered, every CSS rule that matched, and which one won.</p>
     <div class="cta-row">
       <a class="btn btn-primary" href="#get-started">Install</a>
-      <a class="btn" href="parked.html">Why it's parked</a>
     </div>
 
     <!-- Problem -->
@@ -82,14 +81,14 @@
             </g>
           </svg>
         </div>
-        <figcaption>The same Ant Design menu renders different class names inside a dropdown. Nothing in the source tells you that.</figcaption>
+        <figcaption>Ant Design's Menu, rendered inside a Dropdown.</figcaption>
       </figure>
     </section>
 
     <!-- How it works -->
     <section id="how-it-works">
       <h2>Inspect, change, verify</h2>
-      <p>The tool gives the AI the steps a person takes in DevTools. It finds the real element, reads which rule is winning, edits that rule in your source, then checks the browser again before calling it fixed.</p>
+      <p>The tool gives the AI the steps a person takes in DevTools.</p>
 
       <figure>
         <div class="diagram-scroll">
@@ -155,7 +154,7 @@
             <svg class="ac-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4.5 L6 8 L10 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <div class="ac-body">
-            <p>Returns the live DOM for any selector. Use it before writing CSS, because component libraries generate class names that aren't in your source.</p>
+            <p>Returns the live DOM for any selector, with the class names the browser used. Call it before writing CSS.</p>
             <p><code>action: "dom", selector: ".sidebar-menu"</code></p>
           </div>
         </div>
@@ -274,14 +273,13 @@ The button styles aren't applying.</code></pre>
     <!-- Where it landed -->
     <section id="where-it-landed">
       <h2>Where it landed</h2>
-      <p>In March 2026, no AI browser tool could read the CSS cascade, so I built this one. In November, Google's Chrome DevTools MCP added <code>get_css_styles</code>, which does the same job and more. The package stays published and keeps working, but I'm not adding features.</p>
-      <p><a href="parked.html">Read the full write-up</a>, with what it achieved and what I'd use instead.</p>
+      <p>In March 2026, no AI browser tool could read the CSS cascade, so I built this one. In November, Google's Chrome DevTools MCP added <code>get_css_styles</code>, which does the same job and more. <a href="parked.html">The full story</a> has the numbers and what I'd use instead.</p>
     </section>
 
     <!-- Skill -->
     <section id="the-skill">
       <h2>New: the inspect-before-css skill</h2>
-      <p>The habit behind this tool fits in one file: find the real element, read the cascade, change the rule that wins, and check the browser before calling it fixed. <code>inspect-before-css</code> is that checklist as a Claude Code skill, with the order to check things when a style "isn't applying." It works with Chrome DevTools MCP, this tool, or Claude in Chrome.</p>
+      <p>A Claude Code skill that runs the inspect, change, verify loop above, with a set order of checks for a style that "isn't applying." It works with Chrome DevTools MCP, this tool, or Claude in Chrome.</p>
 <pre><code>mkdir -p ~/.claude/skills/inspect-before-css
 curl -fsSL https://raw.githubusercontent.com/betson-g/browser-inspector-mcp/main/skill/inspect-before-css/SKILL.md \
   -o ~/.claude/skills/inspect-before-css/SKILL.md</code></pre>
@@ -291,7 +289,7 @@ curl -fsSL https://raw.githubusercontent.com/betson-g/browser-inspector-mcp/main
     <!-- Better tools -->
     <section id="other-tools">
       <h2>Better tools for other jobs</h2>
-      <p>If you need more than the skill and this tool cover, these are the strongest options as of December 2026.</p>
+      <p class="muted">As of December 2026.</p>
       <div class="table-wrap">
         <table class="tools-table">
           <thead><tr><th>If you want to</th><th>Use</th></tr></thead>

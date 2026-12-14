@@ -2,9 +2,9 @@
 
 **Lets your AI coding tool see what you see in browser DevTools before it writes CSS.**
 
-> **Parked, December 2026.** The tool still works and stays on npm, but I'm no longer adding features. On November 23, Google's [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp) shipped `get_css_styles`, which reads the full CSS cascade. That was the gap this tool was built to fill. I wrote up why, what it achieved, and what to use instead: [Google shipped it, so I'm stopping](https://betson-g.github.io/browser-inspector-mcp/parked.html).
+> **Parked, December 2026.** The tool still works and stays on npm, but I've stopped adding features: Google's [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp) now reads the full CSS cascade. The debugging checklist lives on as a [skill](#the-skill-inspect-before-css). [Why I stopped](https://betson-g.github.io/browser-inspector-mcp/parked.html).
 
-An MCP server that returns the class names the browser actually rendered, every CSS rule that matched an element, and which rule won. Your AI fixes the rule that's actually winning instead of guessing from source files, then checks the browser to confirm the change landed.
+It returns the class names the browser rendered, every CSS rule that matched an element, and which rule won. Your AI fixes the winning rule instead of guessing from source files, then checks that the change landed.
 
 **[Site with diagrams](https://betson-g.github.io/browser-inspector-mcp)** · **[How it was built](building.md)**
 
@@ -79,7 +79,7 @@ Component libraries like Ant Design, Material UI, and Radix generate their own c
 
 Even when the AI targets the right element, it can't tell whether its change landed. Did the rule apply? Did something override it? Was `font-weight` already 400 and the text only looked bold? Without the browser, every answer is a guess.
 
-I wrote up three versions of this failure, with analogies (a tailor working from the pattern instead of the suit, an aerial adjusted by shouting through a window, a doctor prescribing without an exam), in [building.md](building.md#three-ways-the-problem-shows-up).
+[building.md](building.md#three-ways-the-problem-shows-up) describes three versions of this failure.
 
 ---
 
@@ -159,24 +159,13 @@ Set these in the `env` block next to `command` and `args` in your MCP config.
 
 ## Where it landed
 
-In March 2026, no AI browser tool returned the CSS cascade. Google's Chrome DevTools MCP had an [open feature request](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/86) for it, and other tools returned computed values only. I shipped v1 on March 12, ancestor analysis and error guidance in April (v2.2), and attached mode in June (v3).
-
-On November 23, Google closed that request. Chrome DevTools MCP's `get_css_styles` now returns matched rules in cascade order, marks overridden declarations, resolves CSS variables, and includes source line numbers. Since Chrome 144 it can also attach to your everyday Chrome after a permission prompt, which this tool can't do.
-
-Two things here still aren't covered elsewhere: one call by CSS selector instead of a snapshot plus element ID, and the before/after `diff`. Neither justifies a second tool for most people, so the project is parked. The package stays published and keeps working.
-
-Ideas I'm still watching, in case they become real gaps:
-
-- **Safari and Firefox.** Every CDP tool, including this one and Google's, is Chromium-only.
-- **Design-system checks on the rendered page.** Is this element using tokens or hardcoded values, and does it match the Figma design? Early tools exist, nothing mature yet.
+In March 2026, no AI browser tool returned the CSS cascade, so I built this one. On November 23, Google's Chrome DevTools MCP shipped `get_css_styles`, which does the same job and more. The full story, with usage numbers and what's still missing, is in [Google shipped it, so I'm stopping](https://betson-g.github.io/browser-inspector-mcp/parked.html).
 
 ---
 
 ## The skill: inspect-before-css
 
-The habit behind this tool fits in one file: find the real element, read the cascade, change the rule that wins, then check the browser again before saying it's fixed. [`skill/inspect-before-css/SKILL.md`](skill/inspect-before-css/SKILL.md) is that checklist as a Claude Code skill, plus the order to check things when a style "isn't applying." The checks come from real debugging sessions. It works with Chrome DevTools MCP, this tool, or Claude in Chrome.
-
-When I tested Claude with Chrome DevTools MCP on a planted CSS bug, it inspected and verified the fix with or without the skill. Current agents already have the habit, so treat this as a written-down checklist for agents that skip steps.
+[`skill/inspect-before-css`](skill/inspect-before-css/SKILL.md) teaches an agent the habit behind this tool: find the real element, read the cascade, change the winning rule, and check the browser before saying it's fixed. It also sets the order of checks for a style that "isn't applying," drawn from real debugging sessions. It works with Chrome DevTools MCP, this tool, or Claude in Chrome.
 
 Install it for Claude Code:
 
@@ -198,7 +187,7 @@ Other agents can read the same file as instructions.
 
 ## Better tools for other jobs
 
-If you need more than the skill and this tool cover, these are the strongest options as of December 2026.
+As of December 2026:
 
 | If you want to | Use |
 |---|---|
@@ -213,4 +202,4 @@ If you need more than the skill and this tool cover, these are the strongest opt
 
 ## License
 
-MIT. Built by Betson George, a designer who wanted the AI to look first.
+MIT
