@@ -4,947 +4,215 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>browser-inspector-mcp</title>
-  <meta name="description" content="Gives your AI coding tool the same CSS visibility you have in browser DevTools. Rendered class names, the full cascade, what's winning and why.">
+  <meta name="description" content="An MCP server that lets AI coding tools read the rendered DOM and the full CSS cascade before writing CSS. Parked in December 2026; the inspect-before-CSS skill works with Chrome DevTools MCP.">
   <link rel="icon" type="image/png" sizes="32x32" href="web/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="web/favicon-16.png">
   <link rel="apple-touch-icon" sizes="180x180" href="web/apple-touch-icon.png">
   <meta property="og:image" content="web/icon-512.png">
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-  <style>
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    /* ─── Tokens ─── */
-
-    :root {
-      --bg:        #F7F6F2;
-      --text:      #1C1C1A;
-      --muted:     #6A6A64;
-      --faint:     #9E9E98;
-      --border:    rgba(0, 0, 0, 0.10);
-      --grid:      rgba(0, 0, 0, 0.05);
-      --code-bg:   rgba(0, 0, 0, 0.07);
-      --code-text: #1C1C1A;
-      --fog:       rgba(247, 246, 242, 0.78);
-    }
-
-    [data-theme="dark"] {
-      --bg:        #131311;
-      --text:      #ECEAE4;
-      --muted:     #888880;
-      --faint:     #555550;
-      --border:    rgba(255, 255, 255, 0.09);
-      --grid:      rgba(255, 255, 255, 0.045);
-      --code-bg:   rgba(255, 255, 255, 0.08);
-      --code-text: #D4D2CC;
-      --fog:       rgba(19, 19, 17, 0.78);
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) {
-        --bg:        #131311;
-        --text:      #ECEAE4;
-        --muted:     #888880;
-        --faint:     #555550;
-        --border:    rgba(255, 255, 255, 0.09);
-        --grid:      rgba(255, 255, 255, 0.045);
-        --code-bg:   rgba(255, 255, 255, 0.08);
-        --code-text: #D4D2CC;
-        --fog:       rgba(19, 19, 17, 0.78);
-      }
-    }
-
-    /* ─── Base ─── */
-
-    html {
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Instrument Sans', sans-serif;
-      font-size: 16px;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    /* Grid background */
-    body {
-      min-height: 100vh;
-      position: relative;
-      background-color: var(--bg);
-      background-image:
-        linear-gradient(var(--grid) 1px, transparent 1px),
-        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-      background-size: 28px 28px;
-    }
-
-    /* Fog layer — fades grid toward center */
-    body::before {
-      content: '';
-      position: fixed;
-      inset: 0;
-      background: radial-gradient(ellipse 130% 130% at 50% 45%,
-        var(--fog) 25%,
-        transparent 90%
-      );
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    .page {
-      position: relative;
-      z-index: 1;
-      max-width: 700px;
-      margin: 0 auto;
-      padding: 56px 32px 128px;
-    }
-
-    /* ─── Header ─── */
-
-    .site-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 100px;
-    }
-
-    .site-name {
-      font-family: 'Instrument Serif', serif;
-      font-size: 1rem;
-      font-weight: 400;
-      color: var(--text);
-      letter-spacing: -0.01em;
-    }
-
-    .site-header-right {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-    }
-
-    .site-links {
-      display: flex;
-      gap: 20px;
-    }
-
-    .site-links a {
-      font-size: 0.82rem;
-      color: var(--muted);
-      text-decoration: none;
-    }
-
-    .site-links a:hover {
-      color: var(--text);
-    }
-
-    .theme-toggle {
-      background: none;
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 3px 10px;
-      font-family: inherit;
-      font-size: 0.75rem;
-      color: var(--muted);
-      cursor: pointer;
-      transition: color 0.15s, border-color 0.15s;
-      line-height: 1.6;
-    }
-
-    .theme-toggle:hover {
-      color: var(--text);
-      border-color: var(--faint);
-    }
-
-    /* ─── Hero ─── */
-
-    .hero {
-      margin-bottom: 64px;
-    }
-
-    .hero-title {
-      font-family: 'Instrument Serif', serif;
-      font-size: clamp(2.2rem, 5.5vw, 3.2rem);
-      font-weight: 400;
-      line-height: 1.12;
-      letter-spacing: -0.025em;
-      margin-bottom: 24px;
-      color: var(--text);
-    }
-
-    .hero-title em {
-      font-style: italic;
-    }
-
-    .hero-sub { margin-bottom: 0; }
-
-    .hero-cta {
-      display: inline-block;
-      margin-top: 16px;
-      padding: 10px 22px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-size: 0.9rem;
-      font-weight: 500;
-      color: var(--text);
-      text-decoration: none;
-      transition: border-color 0.15s, color 0.15s;
-    }
-    .hero-cta:hover { border-color: var(--muted); color: var(--text); }
-
-    .gap-visual {
-      display: block;
-      width: 100%;
-      max-width: 640px;
-      height: auto;
-      margin: 32px 0 0;
-      border-radius: 8px;
-    }
-
-    .hero-sub {
-      font-size: 1.075rem;
-      color: var(--muted);
-      line-height: 1.65;
-      max-width: 520px;
-    }
-
-    /* ─── Sections ─── */
-
-    section {
-      margin-bottom: 88px;
-    }
-
-    .label {
-      font-size: 0.7rem;
-      font-weight: 600;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 24px;
-    }
-
-    p {
-      font-size: 1.025rem;
-      line-height: 1.7;
-      color: var(--text);
-      margin-bottom: 16px;
-    }
-
-    p:last-child {
-      margin-bottom: 0;
-    }
-
-    /* ─── Analogy ─── */
-
-    .analogy {
-      border-left: 1.5px solid var(--border);
-      padding-left: 24px;
-      margin: 32px 0 6px;
-    }
-
-    .analogy p {
-      color: var(--muted);
-      font-size: 0.975rem;
-      font-style: italic;
-      line-height: 1.7;
-      margin-bottom: 12px;
-    }
-
-    .analogy p:last-child {
-      font-style: normal;
-      font-weight: 500;
-      color: var(--text);
-      margin-bottom: 0;
-    }
-
-    .show-more {
-      background: none;
-      border: none;
-      font-family: inherit;
-      font-size: 0.85rem;
-      color: var(--faint);
-      cursor: pointer;
-      padding: 0;
-      margin-top: 16px;
-      text-decoration: underline;
-      text-underline-offset: 3px;
-      text-decoration-color: var(--border);
-      display: block;
-      transition: color 0.15s;
-    }
-
-    .show-more:hover {
-      color: var(--muted);
-    }
-
-    .analogy-extra {
-      display: none;
-      margin-top: 4px;
-    }
-
-    .analogy-extra.open {
-      display: block;
-    }
-
-    /* ─── Tools list ─── */
-
-    .tools {
-      list-style: none;
-    }
-
-    .tools li {
-      display: grid;
-      grid-template-columns: 164px 1fr;
-      gap: 24px;
-      padding: 18px 0;
-      border-bottom: 1px solid var(--border);
-      align-items: baseline;
-    }
-
-    .tools li:first-child {
-      border-top: 1px solid var(--border);
-    }
-
-    .tool-name {
-      font-family: 'SF Mono', 'Fira Code', 'Fira Mono', monospace;
-      font-size: 0.82rem;
-      font-weight: 500;
-      color: var(--text);
-      letter-spacing: -0.01em;
-    }
-
-    .tool-desc {
-      font-size: 0.975rem;
-      color: var(--muted);
-      line-height: 1.6;
-    }
-
-    /* ─── Tabs ─── */
-
-    .tabs {
-      display: flex;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 40px;
-    }
-
-    .tab {
-      background: none;
-      border: none;
-      border-bottom: 2px solid transparent;
-      padding: 10px 0;
-      margin-right: 30px;
-      margin-bottom: -1px;
-      font-family: inherit;
-      font-size: 0.925rem;
-      font-weight: 500;
-      color: var(--muted);
-      cursor: pointer;
-      transition: color 0.15s;
-      white-space: nowrap;
-    }
-
-    .tab:hover { color: var(--text); }
-
-    .tab.active {
-      color: var(--text);
-      border-bottom-color: var(--text);
-    }
-
-    .panel { display: none; }
-    .panel.active { display: block; }
-
-    /* ─── Code ─── */
-
-    pre {
-      background: var(--code-bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 20px 22px;
-      overflow-x: auto;
-      margin: 18px 0;
-      position: relative;
-    }
-
-    pre code {
-      font-family: 'SF Mono', 'Fira Code', 'Fira Mono', monospace;
-      font-size: 0.82rem;
-      line-height: 1.7;
-      color: var(--code-text);
-    }
-
-    p code, li code {
-      font-family: 'SF Mono', 'Fira Code', 'Fira Mono', monospace;
-      font-size: 0.84em;
-      background: var(--code-bg);
-      color: var(--code-text);
-      padding: 2px 6px;
-      border-radius: 4px;
-    }
-
-    .copy-btn {
-      position: absolute;
-      top: 11px;
-      right: 11px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 3px 10px;
-      font-family: inherit;
-      font-size: 0.74rem;
-      color: var(--muted);
-      cursor: pointer;
-      transition: color 0.15s;
-    }
-
-    .copy-btn:hover { color: var(--text); }
-    .copy-btn.copied { color: var(--text); }
-
-    /* ─── Quick start ─── */
-
-    .config-locations {
-      list-style: none;
-      margin: 4px 0 22px;
-    }
-
-    .config-locations li {
-      font-size: 0.925rem;
-      color: var(--muted);
-      padding: 10px 0;
-      border-bottom: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: 116px 1fr;
-      gap: 16px;
-      align-items: baseline;
-    }
-
-    .config-locations li:first-child {
-      border-top: 1px solid var(--border);
-    }
-
-    .config-tool-name {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--text);
-    }
-
-    /* ─── New to this ─── */
-
-    .step {
-      margin-bottom: 44px;
-    }
-
-    .step-title {
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--text);
-      margin-bottom: 12px;
-    }
-
-    .step p {
-      font-size: 0.975rem;
-      color: var(--muted);
-      margin-bottom: 12px;
-      line-height: 1.68;
-    }
-
-    .step p strong {
-      color: var(--text);
-      font-weight: 600;
-    }
-
-    .aside {
-      font-size: 0.85rem !important;
-      color: var(--faint) !important;
-      font-style: italic;
-      margin-top: 6px !important;
-    }
-
-    .tool-options {
-      list-style: none;
-      margin: 12px 0;
-    }
-
-    .tool-options li {
-      font-size: 0.975rem;
-      color: var(--muted);
-      padding: 11px 0;
-      border-bottom: 1px solid var(--border);
-      line-height: 1.55;
-    }
-
-    .tool-options li:first-child {
-      border-top: 1px solid var(--border);
-    }
-
-    .tool-options strong {
-      color: var(--text);
-      font-weight: 600;
-    }
-
-    .tool-options a {
-      color: var(--muted);
-      text-decoration: underline;
-      text-underline-offset: 2px;
-    }
-
-    .divider {
-      border: none;
-      border-top: 1px solid var(--border);
-      margin: 40px 0;
-    }
-
-    .restart-note {
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--text);
-      margin-bottom: 8px;
-    }
-
-    /* ─── Footer ─── */
-
-    .site-footer {
-      margin-top: 100px;
-      padding-top: 24px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      gap: 28px;
-    }
-
-    .site-footer a {
-      font-size: 0.82rem;
-      color: var(--faint);
-      text-decoration: none;
-    }
-
-    .site-footer a:hover { color: var(--muted); }
-
-    /* ─── Gap panel ─── */
-
-    .gap-panel {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      overflow: hidden;
-      margin: 56px 0;
-    }
-
-    .gap-panel-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 11px 20px;
-      border-bottom: 1px solid var(--border);
-      background: var(--code-bg);
-    }
-
-    .gap-side-label {
-      font-size: 0.7rem;
-      font-weight: 600;
-      letter-spacing: 0.09em;
-      text-transform: uppercase;
-      color: var(--faint);
-    }
-
-    .gap-ne {
-      font-size: 0.95rem;
-      color: var(--faint);
-      font-family: 'SF Mono', 'Fira Code', monospace;
-    }
-
-    .gap-sides {
-      display: grid;
-      grid-template-columns: 1fr 1px 1fr;
-    }
-
-    .gap-side {
-      padding: 16px 18px;
-    }
-
-    .gap-side pre {
-      background: none;
-      border: none;
-      padding: 0;
-      margin: 0;
-      overflow-x: auto;
-    }
-
-    .gap-side pre code {
-      font-size: 0.78rem;
-      line-height: 1.7;
-      color: var(--muted);
-    }
-
-    .gc {
-      color: var(--faint);
-    }
-
-    .gt {
-      color: var(--code-text);
-    }
-
-    .gh {
-      color: var(--text);
-      font-weight: 600;
-    }
-
-    .gap-rule {
-      background: var(--border);
-      width: 1px;
-    }
-
-    .gap-footer {
-      padding: 13px 20px;
-      border-top: 1px solid var(--border);
-      background: var(--code-bg);
-      font-size: 0.85rem;
-      color: var(--muted);
-      line-height: 1.6;
-    }
-
-    .gap-footer code {
-      font-size: 0.82em;
-      background: none;
-      padding: 0;
-      color: var(--faint);
-    }
-
-    .gap-footer code.wrong {
-      text-decoration: line-through;
-      text-decoration-color: var(--faint);
-    }
-
-    .gap-footer code.right {
-      color: var(--text);
-      font-weight: 500;
-    }
-
-    @media (max-width: 560px) {
-      .gap-sides {
-        grid-template-columns: 1fr;
-      }
-      .gap-rule {
-        width: 100%;
-        height: 1px;
-      }
-    }
-
-    /* ─── Before/after flow ─── */
-    .flow-wrap {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1px;
-      background: var(--border);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      overflow: hidden;
-      margin: 56px 0;
-    }
-    .flow-col { background: var(--bg); padding: 28px 24px 32px; }
-    .flow-col-label {
-      font-size: 0.68rem;
-      font-weight: 600;
-      letter-spacing: 0.11em;
-      text-transform: uppercase;
-      color: var(--faint);
-      margin-bottom: 20px;
-    }
-    .flow-step { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 6px; }
-    .flow-step:last-child { margin-bottom: 0; }
-    .flow-connector { width: 1px; height: 14px; background: var(--border); margin-left: 6px; margin-bottom: 6px; }
-    .flow-dot {
-      width: 13px; height: 13px; border-radius: 50%;
-      border: 1.5px solid var(--border); flex-shrink: 0; margin-top: 3px;
-    }
-    .flow-dot.bad  { border-color: #c0392b; background: rgba(192,57,43,0.12); }
-    .flow-dot.good { border-color: #27ae60; background: rgba(39,174,96,0.12); }
-    .flow-text { font-size: 0.875rem; line-height: 1.5; color: var(--muted); }
-    .flow-text strong { color: var(--text); font-weight: 500; }
-    .flow-text code {
-      font-family: 'SF Mono','Fira Code',monospace; font-size: 0.78rem;
-      background: var(--code-bg); padding: 1px 5px; border-radius: 3px; color: var(--code-text);
-    }
-    .flow-punchline {
-      font-size: 0.78rem; margin-top: 20px; padding-top: 16px;
-      border-top: 1px solid var(--border); line-height: 1.5;
-    }
-    .flow-punchline.bad  { color: #c0392b; opacity: 0.8; }
-    .flow-punchline.good { color: #27ae60; opacity: 0.9; }
-
-    /* ─── Workflow sequence ─── */
-    .wf-wrap { padding: 16px 0 32px; }
-    .wf-track { display: flex; flex-direction: column; gap: 0; }
-    .wf-step {
-      display: flex; align-items: flex-start; gap: 20px;
-      position: relative; padding-bottom: 28px;
-    }
-    .wf-step--last { padding-bottom: 0; }
-    .wf-step:not(.wf-step--last)::before {
-      content: ''; position: absolute; left: 5px; top: 14px;
-      width: 1px; bottom: 0; background: var(--border);
-    }
-    .wf-node {
-      width: 13px; height: 13px; border-radius: 50%;
-      border: 1.5px solid var(--faint); background: var(--bg);
-      flex-shrink: 0; margin-top: 2px; position: relative; z-index: 1;
-    }
-    .wf-node--done { border-color: #3a9e6e; background: rgba(39,174,96,0.15); }
-    .wf-content { flex: 1; }
-    .wf-title {
-      font-size: 0.875rem; font-weight: 500; color: var(--text); line-height: 1.4;
-    }
-    .wf-detail {
-      margin-top: 3px; font-size: 0.8rem; color: var(--muted); line-height: 1.5;
-    }
-    .wf-detail code {
-      font-family: 'SF Mono','Fira Code',monospace; font-size: 0.76rem;
-      background: var(--code-bg); padding: 1px 5px; border-radius: 3px;
-      color: var(--code-text);
-    }
-
-    /* ─── Action cards ─── */
-    .ac-card { border-top: 1px solid var(--border); overflow: hidden; }
-    .ac-card:last-child { border-bottom: 1px solid var(--border); }
-    .ac-header {
-      display: flex; align-items: baseline; justify-content: space-between;
-      padding: 16px 0; cursor: pointer; gap: 20px; user-select: none;
-    }
-    .ac-header:hover .ac-name { color: var(--text); }
-    .ac-left { display: flex; align-items: baseline; gap: 20px; flex: 1; min-width: 0; }
-    .ac-name {
-      font-family: 'SF Mono','Fira Code',monospace; font-size: 0.82rem; font-weight: 500;
-      color: var(--muted); white-space: nowrap; transition: color 0.15s; min-width: 200px;
-    }
-    .ac-name.open { color: var(--text); }
-    .ac-tagline { font-size: 0.95rem; color: var(--faint); line-height: 1.5; }
-    .ac-chevron { font-size: 0.75rem; color: var(--faint); transition: transform 0.2s; flex-shrink: 0; }
-    .ac-chevron.open { transform: rotate(180deg); }
-    .ac-body { display: none; padding: 0 0 20px; }
-    .ac-body.open { display: block; }
-    .ac-row {
-      display: grid; grid-template-columns: 90px 1fr;
-      gap: 10px 20px; margin-bottom: 8px; font-size: 0.875rem; line-height: 1.55;
-    }
-    .ac-row:last-child { margin-bottom: 0; }
-    .ac-row-label {
-      font-size: 0.68rem; font-weight: 600; letter-spacing: 0.09em;
-      text-transform: uppercase; color: var(--faint); padding-top: 2px;
-    }
-    .ac-row-val { color: var(--muted); }
-    .ac-row-val code {
-      font-family: 'SF Mono','Fira Code',monospace; font-size: 0.78rem;
-      background: var(--code-bg); padding: 1px 5px; border-radius: 3px; color: var(--code-text);
-    }
-
-    /* ─── Analogy panels ─── */
-    .ap-wrap {
-      display: grid; grid-template-columns: repeat(3, minmax(0,1fr));
-      gap: 1px; background: var(--border);
-      border: 1px solid var(--border); border-radius: 10px;
-      overflow: hidden; margin: 48px 0 0;
-    }
-    .ap-panel { background: var(--bg); padding: 24px 20px 28px; }
-    .ap-heading {
-      font-family: 'Instrument Serif', serif; font-size: 1.05rem;
-      font-weight: 400; color: var(--text); line-height: 1.25; margin-bottom: 14px;
-    }
-    .ap-body {
-      font-size: 0.855rem; color: var(--faint); font-style: italic;
-      line-height: 1.65; margin-bottom: 14px;
-    }
-    .ap-punchline {
-      font-size: 0.855rem; color: var(--muted); font-style: normal;
-      line-height: 1.6; padding-top: 14px; border-top: 1px solid var(--border);
-    }
-
-    /* ─── Mobile ─── */
-
-    @media (max-width: 560px) {
-      .page { padding: 40px 20px 80px; }
-      .site-header { margin-bottom: 72px; }
-      .hero { margin-bottom: 72px; }
-
-      .tools li {
-        grid-template-columns: 1fr;
-        gap: 6px;
-      }
-
-      .config-locations li {
-        grid-template-columns: 1fr;
-        gap: 4px;
-      }
-      .flow-wrap { grid-template-columns: 1fr; }
-      .ap-wrap { grid-template-columns: 1fr; }
-      .wf-sub { display: none; }
-      .ac-left { flex-direction: column; gap: 4px; }
-      .ac-name { min-width: unset; }
-    }
-  </style>
+  <link rel="preload" href="web/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="web/fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="web/site.css">
 </head>
 <body>
   <div class="page">
 
-    <!-- Header -->
     <header class="site-header">
       <span class="site-name">browser-inspector-mcp</span>
       <div class="site-header-right">
-        <nav class="site-links">
+        <nav class="site-links" aria-label="Project links">
           <a href="https://github.com/betson-g/browser-inspector-mcp">GitHub</a>
           <a href="https://npmjs.com/package/browser-inspector-mcp">npm</a>
         </nav>
-        <button class="theme-toggle" onclick="toggleTheme(this)" aria-label="Toggle dark mode">light</button>
+        <button class="theme-toggle" type="button" onclick="toggleTheme(this)" aria-label="Switch color theme">light</button>
       </div>
     </header>
 
-    <!-- Hero -->
-    <div class="hero">
-      <h1 class="hero-title">Before your AI writes CSS,<br>let it <em>see</em> the browser.</h1>
-      <p class="hero-sub">The same CSS visibility you get in DevTools — rendered class names, the full cascade, what's winning and why — available to your AI automatically.</p>
-      <a class="hero-cta" href="#get-started">Get started</a>
+    <aside class="status" aria-label="Project status">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span class="status-title">This project is parked.</span>
+      <p class="status-body">The tool keeps working and stays on npm. Its debugging checklist now lives on as a Claude Code skill.</p>
+      <div class="status-links"><a href="parked.html">Read the story</a><a href="#the-skill">Get the skill</a></div>
+    </aside>
+
+    <h1>Before your AI writes CSS, let it <em>see</em> the browser.</h1>
+    <p class="lede">An MCP server that gives AI coding tools what you get in DevTools: the class names the browser actually rendered, every CSS rule that matched, and which one won.</p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="#get-started">Install</a>
+      <a class="btn" href="parked.html">Why it's parked</a>
     </div>
 
     <!-- Problem -->
-    <section>
-      <div class="label">The problem</div>
-      <p>You ask your AI to fix a styling issue. It reads the source files, writes a change, applies it. You check the browser. Still wrong. A few more rounds. Eventually you open DevTools yourself, copy the element, paste it back into the chat — and only then does the AI understand what it was working with.</p>
-      <p>Modern component libraries generate their own class names at runtime. Your JSX says <code>&lt;Menu&gt;</code>. The browser renders <code>ant-dropdown-menu-item-container</code>. The AI writes CSS for what it found in the source. The rule never applies.</p>
+    <section id="problem">
+      <h2>The AI reads the source. The browser rendered something else.</h2>
+      <p>You ask an AI to fix a style. It reads your source files, writes a change, and tells you it's done. You check the browser and nothing changed. After a few rounds you open DevTools, copy the element, paste it into the chat, and only then does the AI see what it was dealing with.</p>
+      <p>Component libraries generate their own class names at runtime. Your JSX says <code>&lt;Dropdown&gt;</code>. The browser renders <code>ant-dropdown-menu-item</code>. The AI writes CSS for the class it found in the docs, and the rule never applies.</p>
 
-      <img src="web/gap-visual.svg" alt="Source file vs live DOM — the class names don't match" class="gap-visual" width="640" height="320">
+      <figure>
+        <div class="diagram-scroll">
+          <svg viewBox="0 0 640 220" role="img" aria-labelledby="gap-title gap-desc">
+            <title id="gap-title">Source CSS vs rendered DOM</title>
+            <desc id="gap-desc">The AI writes a rule for .ant-menu-item, but the browser rendered the element as .ant-dropdown-menu-item, so the rule never matches.</desc>
+
+            <!-- connector first, behind panels -->
+            <line x1="288" y1="144" x2="352" y2="144" class="d-line" stroke-width="1.25" stroke-dasharray="4 4"/>
+            <rect x="292" y="122" width="56" height="14" class="d-mask"/>
+            <text x="320" y="132" text-anchor="middle" class="d-mono d-muted" font-size="10" letter-spacing="0.06em">NO MATCH</text>
+
+            <rect x="0.5" y="0.5" width="287" height="219" rx="6" class="d-panel"/>
+            <text x="16" y="28" class="d-sans d-ink" font-size="13" font-weight="600">What the AI reads</text>
+            <line x1="0.5" y1="44" x2="287.5" y2="44" class="d-rule"/>
+            <g class="d-mono" font-size="12" xml:space="preserve">
+              <text x="16" y="72" class="d-faint">// Sidebar.jsx</text>
+              <text x="16" y="96" class="d-ink">&lt;Dropdown menu={{ items }}&gt;</text>
+              <text x="16" y="124" class="d-faint">// AI writes in Sidebar.scss</text>
+              <text x="16" y="148"><tspan class="d-accent" font-weight="600">.ant-menu-item</tspan><tspan class="d-ink"> {</tspan></text>
+              <text x="30.4" y="172" class="d-ink">color: var(--brand);</text>
+              <text x="16" y="196" class="d-ink">}</text>
+            </g>
+
+            <rect x="352.5" y="0.5" width="287" height="219" rx="6" class="d-panel"/>
+            <text x="368" y="28" class="d-sans d-ink" font-size="13" font-weight="600">What the browser rendered</text>
+            <line x1="352.5" y1="44" x2="639.5" y2="44" class="d-rule"/>
+            <g class="d-mono" font-size="12" xml:space="preserve">
+              <text x="368" y="72" class="d-faint">// DevTools → Elements</text>
+              <text x="368" y="96" class="d-ink">&lt;ul class="ant-dropdown-menu"&gt;</text>
+              <text x="382.4" y="148"><tspan class="d-ink">&lt;li class="</tspan><tspan class="d-accent" font-weight="600">ant-dropdown-menu-item</tspan><tspan class="d-ink">"&gt;</tspan></text>
+              <text x="396.8" y="172" class="d-ink">Roles</text>
+              <text x="382.4" y="196" class="d-ink">&lt;/li&gt;</text>
+            </g>
+          </svg>
+        </div>
+        <figcaption>The same Ant Design menu renders different class names inside a dropdown. Nothing in the source tells you that.</figcaption>
+      </figure>
     </section>
 
-    <!-- Tools -->
-    <section>
-      <div class="label">One tool, four actions</div>
-      <div class="ac-card">
-        <div class="ac-header" onclick="toggleActionCard(this)">
-          <div class="ac-left">
-            <span class="ac-name">browser_inspect dom</span>
-            <span class="ac-tagline">Real rendered HTML, before the AI writes any CSS</span>
+    <!-- How it works -->
+    <section id="how-it-works">
+      <h2>Inspect, change, verify</h2>
+      <p>The tool gives the AI the steps a person takes in DevTools. It finds the real element, reads which rule is winning, edits that rule in your source, then checks the browser again before calling it fixed.</p>
+
+      <figure>
+        <div class="diagram-scroll">
+          <svg viewBox="0 0 640 152" role="img" aria-labelledby="loop-title loop-desc">
+            <title id="loop-title">The inspect, change, verify loop</title>
+            <desc id="loop-desc">Five steps: find the element, read the cascade, edit the source, verify in the browser, done. If verification shows the change didn't land, the loop returns to reading the cascade.</desc>
+            <defs>
+              <marker id="loop-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0,0 L8,4 L0,8 z" class="d-muted"/>
+              </marker>
+              <marker id="loop-arrow-accent" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0,0 L8,4 L0,8 z" class="d-accent"/>
+              </marker>
+            </defs>
+
+            <!-- forward arrows -->
+            <line x1="112" y1="56" x2="130" y2="56" class="d-line" stroke-width="1.25" marker-end="url(#loop-arrow)"/>
+            <line x1="244" y1="56" x2="262" y2="56" class="d-line" stroke-width="1.25" marker-end="url(#loop-arrow)"/>
+            <line x1="376" y1="56" x2="394" y2="56" class="d-line" stroke-width="1.25" marker-end="url(#loop-arrow)"/>
+            <line x1="508" y1="56" x2="526" y2="56" class="d-line" stroke-width="1.25" marker-end="url(#loop-arrow)"/>
+            <!-- return path: Verify bottom -> Read cascade bottom -->
+            <path d="M452 88 V112 Q452 120 444 120 H196 Q188 120 188 112 V92" class="d-aline" stroke-width="1.25" stroke-dasharray="5 4" marker-end="url(#loop-arrow-accent)"/>
+            <rect x="268" y="126" width="104" height="16" class="d-mask"/>
+            <text x="320" y="138" text-anchor="middle" class="d-mono d-accent" font-size="10" letter-spacing="0.06em">DIDN'T LAND</text>
+
+            <!-- nodes -->
+            <g class="d-sans">
+              <rect x="0.5" y="24.5" width="111" height="63" rx="6" class="d-node"/>
+              <text x="56" y="52" text-anchor="middle" class="d-ink" font-size="13" font-weight="600">Find element</text>
+              <text x="56" y="70" text-anchor="middle" class="d-mono d-faint" font-size="11">rendered DOM</text>
+
+              <rect x="132.5" y="24.5" width="111" height="63" rx="6" class="d-node"/>
+              <text x="188" y="52" text-anchor="middle" class="d-ink" font-size="13" font-weight="600">Read cascade</text>
+              <text x="188" y="70" text-anchor="middle" class="d-mono d-faint" font-size="11">matched rules</text>
+
+              <rect x="264.5" y="24.5" width="111" height="63" rx="6" class="d-node"/>
+              <text x="320" y="52" text-anchor="middle" class="d-ink" font-size="13" font-weight="600">Edit source</text>
+              <text x="320" y="70" text-anchor="middle" class="d-mono d-faint" font-size="11">winning rule</text>
+
+              <rect x="396.5" y="24.5" width="111" height="63" rx="6" class="d-focal" stroke-width="1.25"/>
+              <text x="452" y="52" text-anchor="middle" class="d-ink" font-size="13" font-weight="600">Verify</text>
+              <text x="452" y="70" text-anchor="middle" class="d-mono d-muted" font-size="11">read it again</text>
+
+              <rect x="528.5" y="24.5" width="111" height="63" rx="6" class="d-node"/>
+              <text x="584" y="52" text-anchor="middle" class="d-ink" font-size="13" font-weight="600">Done</text>
+              <text x="584" y="70" text-anchor="middle" class="d-mono d-faint" font-size="11">browser agrees</text>
+            </g>
+          </svg>
+        </div>
+        <figcaption>Verify is the step that's usually missing. Without it, "fixed" means the AI thinks it's fixed.</figcaption>
+      </figure>
+    </section>
+
+    <!-- Actions -->
+    <section id="actions">
+      <h2>One tool, four actions</h2>
+      <p class="muted">The AI calls <code>browser_inspect</code> and picks the action from context. You describe the problem; you don't name the action.</p>
+      <div style="margin-top: 24px;">
+        <div class="ac-card">
+          <button class="ac-header" type="button" aria-expanded="false" onclick="toggleActionCard(this)">
+            <span class="ac-name">dom</span>
+            <span class="ac-tagline">The rendered HTML: real class names and nesting</span>
+            <svg class="ac-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4.5 L6 8 L10 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="ac-body">
+            <p>Returns the live DOM for any selector. Use it before writing CSS, because component libraries generate class names that aren't in your source.</p>
+            <p><code>action: "dom", selector: ".sidebar-menu"</code></p>
           </div>
-          <span class="ac-chevron">▾</span>
         </div>
-        <div class="ac-body">
-          <div class="ac-row"><div class="ac-row-label">Returns</div><div class="ac-row-val">The live DOM for any selector — actual runtime class names, nesting, attributes. Not what's in your source files.</div></div>
-          <div class="ac-row"><div class="ac-row-label">Use when</div><div class="ac-row-val">Before writing any CSS. Component libraries generate class names at runtime that don't appear in source.</div></div>
-          <div class="ac-row"><div class="ac-row-label">Example</div><div class="ac-row-val"><code>action: "dom", selector: ".sidebar-menu"</code></div></div>
-        </div>
-      </div>
-      <div class="ac-card">
-        <div class="ac-header" onclick="toggleActionCard(this)">
-          <div class="ac-left">
-            <span class="ac-name">browser_inspect styles</span>
-            <span class="ac-tagline">Full CSS cascade — every rule, where it came from, what's winning</span>
+        <div class="ac-card">
+          <button class="ac-header" type="button" aria-expanded="false" onclick="toggleActionCard(this)">
+            <span class="ac-name">styles</span>
+            <span class="ac-tagline">Every matched rule, where it came from, and which one wins</span>
+            <svg class="ac-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4.5 L6 8 L10 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="ac-body">
+            <p>Lists each matched rule with its stylesheet and line number, and marks which declarations are active and which are overridden. It also walks up four ancestors for overflow, sizing, flex context, and stacking contexts, since the constraint is often on a parent.</p>
+            <p><code>action: "styles", selector: ".btn-primary", properties: ["color"]</code></p>
           </div>
-          <span class="ac-chevron">▾</span>
         </div>
-        <div class="ac-body">
-          <div class="ac-row"><div class="ac-row-label">Returns</div><div class="ac-row-val">Every matched CSS rule for an element: stylesheet, line number, computed value, and whether it's active or overridden. Also includes layout-critical computed styles from ancestor elements — overflow, sizing, flex context.</div></div>
-          <div class="ac-row"><div class="ac-row-label">Use when</div><div class="ac-row-val">A style change isn't showing up. Find out if your rule reached the element and what's overriding it.</div></div>
-          <div class="ac-row"><div class="ac-row-label">Example</div><div class="ac-row-val"><code>action: "styles", selector: ".btn-primary", properties: ["color", "background"]</code></div></div>
-        </div>
-      </div>
-      <div class="ac-card">
-        <div class="ac-header" onclick="toggleActionCard(this)">
-          <div class="ac-left">
-            <span class="ac-name">browser_inspect diff</span>
-            <span class="ac-tagline">Before/after comparison — confirms a change actually landed</span>
+        <div class="ac-card">
+          <button class="ac-header" type="button" aria-expanded="false" onclick="toggleActionCard(this)">
+            <span class="ac-name">diff</span>
+            <span class="ac-tagline">Before and after, to confirm a change landed</span>
+            <svg class="ac-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4.5 L6 8 L10 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="ac-body">
+            <p>The first call saves a baseline of computed styles. The second, after an edit, lists exactly which properties changed. If nothing changed, it says so.</p>
+            <p><code>action: "diff", selector: ".card-header"</code></p>
           </div>
-          <span class="ac-chevron">▾</span>
         </div>
-        <div class="ac-body">
-          <div class="ac-row"><div class="ac-row-label">Returns</div><div class="ac-row-val">A diff of computed styles between two snapshots. First call saves the baseline. Second call — after an edit — shows exactly what changed.</div></div>
-          <div class="ac-row"><div class="ac-row-label">Use when</div><div class="ac-row-val">After making a CSS change. Verifies the rule applied — or tells you definitively that nothing changed.</div></div>
-          <div class="ac-row"><div class="ac-row-label">Example</div><div class="ac-row-val"><code>action: "diff", selector: ".card-header"</code></div></div>
-        </div>
-      </div>
-      <div class="ac-card">
-        <div class="ac-header" onclick="toggleActionCard(this)">
-          <div class="ac-left">
-            <span class="ac-name">browser_inspect screenshot</span>
-            <span class="ac-tagline">Visual snapshot of any element, returned inline</span>
+        <div class="ac-card">
+          <button class="ac-header" type="button" aria-expanded="false" onclick="toggleActionCard(this)">
+            <span class="ac-name">screenshot</span>
+            <span class="ac-tagline">A cropped image of one element</span>
+            <svg class="ac-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4.5 L6 8 L10 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="ac-body">
+            <p>Returned inline so the AI can see the element. Managed mode renders at 1440×900; attached mode uses your Chrome window's real size.</p>
+            <p><code>action: "screenshot", selector: "#modal-overlay"</code></p>
           </div>
-          <span class="ac-chevron">▾</span>
-        </div>
-        <div class="ac-body">
-          <div class="ac-row"><div class="ac-row-label">Returns</div><div class="ac-row-val">A cropped screenshot of the matched element. In managed mode it renders at 1440×900; in attached mode it reflects your real Chrome window's viewport.</div></div>
-          <div class="ac-row"><div class="ac-row-label">Use when</div><div class="ac-row-val">You want the AI to see what an element looks like, not just its computed values.</div></div>
-          <div class="ac-row"><div class="ac-row-label">Example</div><div class="ac-row-val"><code>action: "screenshot", selector: "#modal-overlay"</code></div></div>
         </div>
       </div>
     </section>
 
-    <!-- Workflow sequence -->
-    <section>
-      <div class="label">How it works</div>
-      <div class="wf-wrap">
-        <div class="wf-track">
-          <div class="wf-step">
-            <div class="wf-node"></div>
-            <div class="wf-content">
-              <div class="wf-title">You describe the problem</div>
-              <div class="wf-detail">"The icon isn't picking up the brand color"</div>
-            </div>
-          </div>
-          <div class="wf-step">
-            <div class="wf-node"></div>
-            <div class="wf-content">
-              <div class="wf-title">AI inspects the DOM</div>
-              <div class="wf-detail"><code>browser_inspect(action="dom", selector=".panel-header")</code> — sees real runtime class names</div>
-            </div>
-          </div>
-          <div class="wf-step">
-            <div class="wf-node"></div>
-            <div class="wf-content">
-              <div class="wf-title">AI reads the full cascade</div>
-              <div class="wf-detail"><code>browser_inspect(action="styles", selector=".panel__header-icon")</code> — sees the overriding rule and where it comes from</div>
-            </div>
-          </div>
-          <div class="wf-step">
-            <div class="wf-node"></div>
-            <div class="wf-content">
-              <div class="wf-title">AI writes the fix</div>
-              <div class="wf-detail">Targets the correct rule in the correct file — first try</div>
-            </div>
-          </div>
-          <div class="wf-step">
-            <div class="wf-node"></div>
-            <div class="wf-content">
-              <div class="wf-title">AI verifies the change landed</div>
-              <div class="wf-detail"><code>browser_inspect(action="diff", selector=".panel__header-icon")</code> — confirms exactly which properties changed</div>
-            </div>
-          </div>
-          <div class="wf-step wf-step--last">
-            <div class="wf-node wf-node--done"></div>
-            <div class="wf-content">
-              <div class="wf-title">Done</div>
-              <div class="wf-detail">No DevTools. No copy-paste. No back-and-forth.</div>
-            </div>
-          </div>
-        </div>
-      </div>
+    <!-- Modes -->
+    <section id="modes">
+      <h2>Two ways to run Chrome</h2>
+      <p><strong>Managed</strong> is the default and needs no setup. The tool starts its own headless Chrome at 1440×900 and opens whatever URL you give it.</p>
+      <p><strong>Attached</strong> connects to a Chrome window you launched with a debug port, so it sees your real viewport, your current route, and pages you're signed into. Since Chrome 136 the debug port only works on a separate profile, so this is a second Chrome you keep for debugging, not your everyday window. The tool detects it automatically and falls back to managed when it isn't running. <a href="https://github.com/betson-g/browser-inspector-mcp#which-chrome-does-the-tool-use">Setup commands</a></p>
     </section>
 
     <!-- Get started -->
-    <!-- Modes -->
-    <section>
-      <div class="label">Two modes</div>
-      <p><strong>Managed</strong> — the default, zero setup. The tool runs its own headless Chrome in the background (that's the Quick Start below). Point it at any URL or your local dev server and it just works. Renders at 1440×900.</p>
-      <p><strong>Attached</strong> — optional, for when you need the real thing. The tool connects to a Chrome you control — your actual viewport, your SPA's current route, pages you've signed into. One-time setup: launch Chrome with a debug port on a dedicated profile. Since Chrome 136, the debug port only works on a separate profile, not your everyday one — so it's a second Chrome that's yours to inspect in, not your main window. The tool auto-detects it and quietly falls back to managed if it isn't running. <a href="https://github.com/betson-g/browser-inspector-mcp#which-chrome-does-the-tool-use">Setup commands →</a></p>
-    </section>
-
     <section id="get-started">
-      <div class="label">Get started</div>
-
-      <div class="tabs">
-        <button class="tab active" onclick="switchTab(this, 'quick')">Quick start</button>
-        <button class="tab" onclick="switchTab(this, 'guide')">New to this?</button>
+      <h2>Install</h2>
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" aria-selected="true" aria-controls="panel-quick" id="tab-quick" onclick="switchTab(this, 'quick')">Quick start</button>
+        <button class="tab" role="tab" aria-selected="false" aria-controls="panel-guide" id="tab-guide" onclick="switchTab(this, 'guide')">New to this?</button>
       </div>
 
-      <!-- Quick start -->
-      <div class="panel active" id="panel-quick">
-        <p>Add to your AI tool's MCP config file and restart.</p>
-
-        <pre><code id="config-code">{
+      <div class="panel active" id="panel-quick" role="tabpanel" aria-labelledby="tab-quick">
+        <p>Add this to your AI tool's MCP config and restart the tool.</p>
+<pre><code>{
   "mcpServers": {
     "browser-inspector": {
       "command": "npx",
@@ -952,183 +220,146 @@
     }
   }
 }</code></pre>
-
-        <ul class="config-locations">
-          <li>
-            <span class="config-tool-name">Claude Code</span>
-            <code>~/.claude.json</code>
-          </li>
-          <li>
-            <span class="config-tool-name">Cursor</span>
-            <span>Settings → MCP, or <code>~/.cursor/mcp.json</code></span>
-          </li>
-          <li>
-            <span class="config-tool-name">Windsurf</span>
-            <code>~/.codeium/windsurf/mcp_config.json</code>
-          </li>
-          <li>
-            <span class="config-tool-name">Others</span>
-            <span>Any MCP-compatible client — same config block</span>
-          </li>
-        </ul>
-
-        <p>First call, pass your dev server URL. The session stays open for the rest of the conversation.</p>
-        <p>On first use, Puppeteer downloads Chromium (~170MB).</p>
+        <div class="table-wrap">
+          <table class="config">
+            <tbody>
+              <tr><td>Claude Code</td><td><code>~/.claude.json</code>, or run <code>claude mcp add browser-inspector -- npx -y browser-inspector-mcp</code></td></tr>
+              <tr><td>Cursor</td><td>Settings → MCP, or <code>~/.cursor/mcp.json</code></td></tr>
+              <tr><td>Windsurf</td><td><code>~/.codeium/windsurf/mcp_config.json</code></td></tr>
+              <tr><td>Others</td><td>Any MCP client takes the same block</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">In your first message, give the AI your dev server URL. The first run downloads Chromium, about 170MB.</p>
       </div>
 
-      <!-- New to this -->
-      <div class="panel" id="panel-guide">
+      <div class="panel" id="panel-guide" role="tabpanel" aria-labelledby="tab-guide">
+        <p>If you're on this tab, you're probably where I was not long ago: you've watched people demo AI coding tools, wanted that, and then hit setup steps that assume you already know what you're doing. You need three things.</p>
 
-        <p>If you're reading this tab, you're probably where I was not long ago — you've seen people demo AI coding tools, thought "I want that," and then hit a wall of setup steps that assume you already know what you're doing.</p>
-        <p>There are only three things you need before this works. You might already have some of them without knowing it.</p>
-
-        <hr class="divider">
-
-        <div class="step">
-          <div class="step-title">Do you have Node.js?</div>
-          <p>Node.js is what actually runs this tool on your computer. You don't need to know anything else about it.</p>
-          <p>Open Terminal on Mac (Cmd+Space → type "Terminal") or Command Prompt on Windows, and type:</p>
-          <pre><code>node --version</code></pre>
-          <p>If a number comes back — like <code>v20.11.0</code> — you have it, skip ahead. If you get an error, go to <strong>nodejs.org</strong>, download the version that says "Recommended for most users," run the installer, and come back.</p>
-          <p class="aside">Never opened Terminal before? It's just a text window. It can't hurt anything.</p>
+        <div class="step" style="margin-top: 32px;">
+          <h3>1. Node.js</h3>
+          <p>Node.js runs this tool on your computer. To check whether you have it, open Terminal (Cmd+Space, type "Terminal") and run:</p>
+<pre><code>node --version</code></pre>
+          <p>If you see a number like <code>v20.11.0</code>, you have it. If you get an error, download the version marked "Recommended for most users" from <a href="https://nodejs.org">nodejs.org</a> and run the installer.</p>
         </div>
 
         <div class="step">
-          <div class="step-title">Do you have an AI coding tool?</div>
-          <p>This is the thing you type into when asking AI to write or fix code. This tool works with all of these:</p>
-          <ul class="tool-options">
-            <li><strong>Cursor</strong> — easiest starting point if you're coming from design. Like a code editor with AI built in. <a href="https://cursor.com" target="_blank">cursor.com</a></li>
-            <li><strong>Claude Code</strong> — runs in your Terminal. More minimal.</li>
-            <li><strong>Windsurf, Cline, Continue</strong> — all work the same way with this tool.</li>
-          </ul>
-          <p style="margin-top: 14px;">If you don't have one yet, start with Cursor.</p>
+          <h3>2. An AI coding tool</h3>
+          <p>The app you type into when you ask AI to write code. <strong>Cursor</strong> is the gentlest start if you come from design. <strong>Claude Code</strong> runs in Terminal. Windsurf, Cline, and Continue work the same way with this tool.</p>
         </div>
 
         <div class="step">
-          <div class="step-title">Do you have a project running locally?</div>
-          <p>This tool needs something to look at — a web project running on your computer, the kind that opens at an address like <code>http://localhost:3000</code>. That's what you'll point it at.</p>
-          <p>If you don't have that yet, get a project running first and come back.</p>
+          <h3>3. A project running locally</h3>
+          <p>The tool needs a page to look at, usually your project running at an address like <code>http://localhost:3000</code>.</p>
         </div>
-
-        <hr class="divider">
 
         <div class="step">
-          <div class="step-title">Add the config</div>
-          <p>You're going to add a small block of text to a config file for your AI tool. It looks scarier than it is — it's just a structured text file.</p>
-
-          <p><strong>Cursor</strong> — go to Settings → MCP inside Cursor. There's a UI to add a new server directly, no file editing needed.</p>
-          <p class="aside">Don't see MCP in Settings? Your Cursor might need an update.</p>
-
-          <p style="margin-top: 18px;"><strong>Claude Code</strong> — open Terminal and run:</p>
-          <pre><code>open -e ~/.claude.json</code></pre>
-          <p>If it says the file doesn't exist, create a blank one in TextEdit and save it as <code>.claude.json</code> in your home folder (the folder with your name in Finder). Then paste this inside it:</p>
-
-          <pre><code>{
-  "mcpServers": {
-    "browser-inspector": {
-      "command": "npx",
-      "args": ["-y", "browser-inspector-mcp"]
-    }
-  }
-}</code></pre>
-          <p class="aside">Already have other things in that file? Add just the <code>"browser-inspector"</code> block inside the existing <code>"mcpServers"</code> section. Don't replace what's already there.</p>
-
-          <p style="margin-top: 18px;"><strong>Windsurf</strong> — open <code>~/.codeium/windsurf/mcp_config.json</code> and add the same block above.</p>
+          <h3>Add the config</h3>
+          <p><strong>Cursor:</strong> Settings → MCP has a form for adding a server. No file editing needed.</p>
+          <p><strong>Claude Code:</strong> run this once in Terminal:</p>
+<pre><code>claude mcp add browser-inspector -- npx -y browser-inspector-mcp</code></pre>
+          <p><strong>Then fully quit and reopen your AI tool.</strong> The config only loads on startup, and this is the step people miss.</p>
         </div>
-
-        <hr class="divider">
-
-        <p class="restart-note">Restart your AI tool.</p>
-        <p>Fully close it and reopen it. This is the step people miss — the config only loads on startup.</p>
-
-        <hr class="divider">
 
         <div class="step">
-          <div class="step-title">First use</div>
-          <p>Just tell your AI what you're working on and where it's running:</p>
-          <pre><code>I'm looking at the dashboard at http://localhost:5173 —
-the button styles aren't applying correctly.</code></pre>
-          <p>The tools show up automatically — you don't call them by name. The first time it runs it downloads a small browser in the background (~170MB). That's normal, just let it finish. After that, it's instant.</p>
+          <h3>First use</h3>
+          <p>Tell the AI what you're working on and where it runs:</p>
+<pre><code>I'm looking at the dashboard at http://localhost:5173.
+The button styles aren't applying.</code></pre>
+          <p>The first run downloads a browser in the background (about 170MB). After that it starts right away.</p>
         </div>
-
       </div>
     </section>
 
-    <!-- Footer -->
+    <!-- Where it landed -->
+    <section id="where-it-landed">
+      <h2>Where it landed</h2>
+      <p>In March 2026, no AI browser tool could read the CSS cascade, so I built this one. In November, Google's Chrome DevTools MCP added <code>get_css_styles</code>, which does the same job and more. The package stays published and keeps working, but I'm not adding features.</p>
+      <p><a href="parked.html">Read the full write-up</a>, with what it achieved and what I'd use instead.</p>
+    </section>
+
+    <!-- Skill -->
+    <section id="the-skill">
+      <h2>New: the inspect-before-css skill</h2>
+      <p>The habit behind this tool fits in one file: find the real element, read the cascade, change the rule that wins, and check the browser before calling it fixed. <code>inspect-before-css</code> is that checklist as a Claude Code skill, with the order to check things when a style "isn't applying." It works with Chrome DevTools MCP, this tool, or Claude in Chrome.</p>
+<pre><code>mkdir -p ~/.claude/skills/inspect-before-css
+curl -fsSL https://raw.githubusercontent.com/betson-g/browser-inspector-mcp/main/skill/inspect-before-css/SKILL.md \
+  -o ~/.claude/skills/inspect-before-css/SKILL.md</code></pre>
+      <p class="muted"><a href="https://github.com/betson-g/browser-inspector-mcp/blob/main/skill/inspect-before-css/SKILL.md">Read the skill</a></p>
+    </section>
+
+    <!-- Better tools -->
+    <section id="other-tools">
+      <h2>Better tools for other jobs</h2>
+      <p>If you need more than the skill and this tool cover, these are the strongest options as of December 2026.</p>
+      <div class="table-wrap">
+        <table class="tools-table">
+          <thead><tr><th>If you want to</th><th>Use</th></tr></thead>
+          <tbody>
+            <tr><td>Read the cascade, DOM, network, console, and performance in one server</td><td><a href="https://github.com/ChromeDevTools/chrome-devtools-mcp">Chrome DevTools MCP</a> (Google, free)</td></tr>
+            <tr><td>Debug the Chrome window you already have open</td><td>Chrome DevTools MCP with <code>--autoConnect</code> (Chrome 144+), or <a href="https://code.claude.com/docs/en/chrome">Claude in Chrome</a></td></tr>
+            <tr><td>Point at elements and send notes to your agent</td><td><a href="https://github.com/benjitaylor/agentation">Agentation</a> (free) or <a href="https://github.com/etsd-tech/mcp-pointer">MCP Pointer</a> (MIT)</td></tr>
+            <tr><td>Edit your UI visually and have the code written for you</td><td><a href="https://github.com/onlook-dev/onlook">Onlook</a> or <a href="https://github.com/stagewise-io/stagewise">Stagewise</a> (open source), or <a href="https://github.com/frontman-ai/frontman">Frontman</a> and <a href="https://www.tryinspector.com/">Inspector</a> (paid plans)</td></tr>
+            <tr><td>Compare the build against the Figma design</td><td>Figma's MCP server, plus a screenshot check in the loop</td></tr>
+            <tr><td>Test in Firefox and Safari, or write tests that run in CI</td><td><a href="https://playwright.dev/docs/getting-started-mcp">Playwright MCP</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <footer class="site-footer">
+      <a class="byline" href="https://github.com/betson-g">Betson George</a>
+      <a href="parked.html">Why it's parked</a>
+      <a href="https://github.com/betson-g/browser-inspector-mcp/blob/main/building.md">How it was built</a>
       <a href="https://github.com/betson-g/browser-inspector-mcp">GitHub</a>
       <a href="https://npmjs.com/package/browser-inspector-mcp">npm</a>
-      <a href="https://github.com/betson-g/browser-inspector-mcp/blob/main/README.md">Full docs</a>
     </footer>
-
   </div>
 
   <script>
-    // ─── Tab switching ───
     function switchTab(btn, name) {
-      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', 'false'));
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-      btn.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
       document.getElementById('panel-' + name).classList.add('active');
     }
 
-    // ─── Action card expand ───
-    function toggleActionCard(header) {
-      const card = header.closest('.ac-card');
-      const isOpen = card.classList.toggle('open');
-      const chevron = header.querySelector('.ac-chevron');
-      const body = card.querySelector('.ac-body');
-      const name = card.querySelector('.ac-name');
-      if (chevron) chevron.classList.toggle('open', isOpen);
-      if (body) body.classList.toggle('open', isOpen);
-      if (name) name.classList.toggle('open', isOpen);
+    function toggleActionCard(btn) {
+      const open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', String(open));
+      btn.nextElementSibling.classList.toggle('open', open);
     }
 
-    // ─── Analogy expand ───
-    function toggleAnalogy(btn) {
-      const extra = document.getElementById('analogy-extra');
-      const open = extra.classList.toggle('open');
-      btn.textContent = open ? 'Show less' : 'Show me another example';
-    }
-
-    // ─── Copy code blocks ───
     function copyCode(btn) {
-      const code = btn.previousElementSibling.textContent;
+      const code = btn.parentElement.querySelector('code').textContent;
       navigator.clipboard.writeText(code).then(() => {
-        btn.textContent = 'copied';
+        btn.textContent = 'Copied';
         btn.classList.add('copied');
-        setTimeout(() => {
-          btn.textContent = 'copy';
-          btn.classList.remove('copied');
-        }, 2000);
+        setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
       });
     }
-
-    // Inject copy button into every pre block (skip .no-copy)
-    document.querySelectorAll('pre:not(.no-copy)').forEach(pre => {
+    document.querySelectorAll('pre').forEach(pre => {
       const btn = document.createElement('button');
       btn.className = 'copy-btn';
-      btn.textContent = 'copy';
-      btn.setAttribute('onclick', 'copyCode(this)');
+      btn.type = 'button';
+      btn.textContent = 'Copy';
+      btn.addEventListener('click', () => copyCode(btn));
       pre.appendChild(btn);
     });
 
-    // ─── Theme toggle ───
     function toggleTheme(btn) {
       const html = document.documentElement;
       const isDark = html.getAttribute('data-theme') === 'dark';
       html.setAttribute('data-theme', isDark ? 'light' : 'dark');
       btn.textContent = isDark ? 'dark' : 'light';
     }
-
-    // Follow system preference on load; dark is default fallback
     (function () {
-      const prefersDark = !window.matchMedia('(prefers-color-scheme: light)').matches;
-      const theme = prefersDark ? 'dark' : 'light';
-      document.documentElement.setAttribute('data-theme', theme);
+      const dark = !window.matchMedia('(prefers-color-scheme: light)').matches;
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
       const btn = document.querySelector('.theme-toggle');
-      if (btn) btn.textContent = prefersDark ? 'light' : 'dark';
+      if (btn) btn.textContent = dark ? 'light' : 'dark';
     })();
   </script>
+  <script src="web/grid.js"></script>
 </body>
 </html>

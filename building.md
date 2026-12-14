@@ -1,6 +1,6 @@
 # How browser-inspector-mcp was built
 
-> A designer's account of building a developer tool — the problem, the research, the decisions, and the thinking behind them.
+> A designer's account of building a developer tool: the problem, the research, the decisions, and the thinking behind them.
 
 ---
 
@@ -8,7 +8,7 @@
 
 This tool came out of a real debugging moment, not a planned project.
 
-I was working on a React component library, trying to fix a dropdown menu — making menu items use `display: flex` so icons and text aligned correctly. The fix wasn't working. Multiple rounds of editing, committing, checking the browser. Still wrong.
+I was working on a React component library, trying to fix a dropdown menu, making menu items use `display: flex` so icons and text aligned correctly. The fix wasn't working. Multiple rounds of editing, committing, checking the browser. Still wrong.
 
 Eventually I opened DevTools, found the actual element, and pasted the HTML back into the chat. The problem was immediately obvious:
 
@@ -19,7 +19,7 @@ Eventually I opened DevTools, found the actual element, and pasted the HTML back
       <div class="ant-dropdown-menu-item-container">
 ```
 
-The AI had been targeting `.ant-menu-item`. The browser rendered `.ant-dropdown-menu-item`. The same Ant Design `<Menu>` component generates different class names depending on context — standalone vs inside a `<Dropdown>`. There was no way to know without looking at the live DOM.
+The AI had been targeting `.ant-menu-item`. The browser rendered `.ant-dropdown-menu-item`. The same Ant Design `<Menu>` component generates different class names depending on context: standalone vs inside a `<Dropdown>`. There was no way to know without looking at the live DOM.
 
 That manual copy-paste — open DevTools, find the element, copy the HTML, paste it back — was the gap. And the question that followed naturally was: *is there already a tool that closes this gap automatically?*
 
@@ -29,13 +29,13 @@ That manual copy-paste — open DevTools, find the element, copy the HTML, paste
 
 Research conducted before writing a line of code.
 
-**Google's `chrome-devtools-mcp`** (official Chrome DevTools team, late 2025) does not implement `CSS.getMatchedStylesForNode` — the CDP method that returns the full style cascade. GitHub Issue #86 is an open feature request filed immediately after launch. Google's own DevTools team acknowledged the gap and hadn't shipped it.
+**Google's `chrome-devtools-mcp`** (official Chrome DevTools team, late 2025) does not implement `CSS.getMatchedStylesForNode`, the CDP method that returns the full style cascade. GitHub Issue #86 is an open feature request filed immediately after launch. Google's own DevTools team acknowledged the gap and hadn't shipped it.
 
-**`devtoolcss/chrome-inspector-mcp`** — the closest existing implementation. Wraps `CSS.getMatchedStylesForNode` via a Chrome extension relay. Small project, low adoption, no documentation. The technical proof of concept existed. The product didn't.
+**`devtoolcss/chrome-inspector-mcp`** was the closest existing implementation. Wraps `CSS.getMatchedStylesForNode` via a Chrome extension relay. Small project, low adoption, no documentation. The technical proof of concept existed. The product didn't.
 
-**Playwright MCP** — uses the accessibility tree. Known open bug: DOM snapshots don't collect styles. No cascade data, no specificity, no source tracing.
+**Playwright MCP** uses the accessibility tree. Known open bug: DOM snapshots don't collect styles. No cascade data, no specificity, no source tracing.
 
-**Browser extension tools** (Web to MCP, SightRelay, ContextBox) — capture computed styles in snapshot form. Faster than pasting from DevTools, but structurally the same limitation: no cascade, no specificity chain, no source.
+**Browser extension tools** (Web to MCP, SightRelay, ContextBox) capture computed styles in snapshot form. Faster than pasting from DevTools, but structurally the same limitation: no cascade, no specificity chain, no source.
 
 The gap was real and confirmed. The strategic question shifted from *should this exist?* to *what's the version that can't be made redundant?* Answer: opinionated, scoped to the CSS debugging workflow, documented from the designer's angle — not the engineer's.
 
@@ -47,7 +47,7 @@ During research I separated what felt like one problem into three distinct failu
 
 ---
 
-**Problem 1 — Reading the recipe, not the dish**
+**Problem 1: Reading the recipe, not the dish**
 
 A tailor studies the original design pattern for a suit — the flat paper template. They know every seam. But the suit in front of them was made by someone else who made modifications. The pattern is not what was built.
 
@@ -57,7 +57,7 @@ That's AI reading CSS source files. It's reading the original pattern. The brows
 
 ---
 
-**Problem 2 — Adjusting the aerial blind**
+**Problem 2: Adjusting the aerial blind**
 
 You're in the backyard adjusting a TV aerial. Someone inside is watching the picture. Every time you move it, you shout "better or worse?" and wait. Each adjustment is a round trip.
 
@@ -67,11 +67,11 @@ The absence isn't intelligence — the AI is making reasonable guesses. The abse
 
 ---
 
-**Problem 3 — Treating the wrong patient**
+**Problem 3: Treating the wrong patient**
 
 A doctor sees someone who looks pale and tired. Without examining them, they assume iron deficiency and prescribe accordingly. Six weeks later, nothing's changed. It was thyroid all along.
 
-The AI looks at text that appears bold in a screenshot. It assumes `font-weight` is set high. It tries to override it. But the value was 400 — the text just rendered that way at that size. The AI spent the session solving a problem that didn't exist.
+The AI looks at text that appears bold in a screenshot. It assumes `font-weight` is set high. It tries to override it. But the value was 400. The text just rendered that way at that size. The AI spent the session solving a problem that didn't exist.
 
 *Inspect before you prescribe. The computed value is the examination.*
 
@@ -89,16 +89,16 @@ One tool with four actions, not four separate tools. The reasoning:
 
 The people most likely to benefit from this aren't engineers who live in terminals — they're designers and non-techies using AI coding tools. They shouldn't need to know which specific tool to call. They should describe what they're working on and have the right thing happen. A single `browser_inspect` entry point with an `action` parameter means Claude picks the right action based on context. The user just talks about their problem.
 
-A `help` action was added for the same reason — if someone calls it without knowing what to do, they get plain-English guidance and example prompts, not an error.
+A `help` action was added for the same reason. If someone calls it without knowing what to do, they get plain-English guidance and example prompts, not an error.
 
 **The four actions:**
 
 | Action | What it does |
 |--------|-------------|
-| `dom` | Rendered HTML — actual runtime class names and DOM structure |
+| `dom` | Rendered HTML: actual runtime class names and DOM structure |
 | `styles` | Full CSS cascade: every matched rule, where it came from, which rule won |
 | `screenshot` | Cropped visual snapshot of any element, returned inline |
-| `diff` | Computed styles before and after a CSS change — confirms a fix landed |
+| `diff` | Computed styles before and after a CSS change, to confirm a fix landed |
 
 ---
 
@@ -106,11 +106,11 @@ A `help` action was added for the same reason — if someone calls it without kn
 
 **Zero setup.** The browser launches automatically on first call via Puppeteer. No `--remote-debugging-port` flag, no Chrome configuration. A tool that requires prerequisites is a tool people forget to set up.
 
-**Headless Chrome.** Started with a visible browser window — seemed more intuitive. Hit a problem: on Retina displays, the visible Chrome window and the tool's synthetic viewport were two separate realities. The tool's screenshots looked correct. The visible window showed layout problems. The tool was demonstrating the exact problem it was built to solve. Switched to headless: one authoritative viewport, no platform-specific split.
+**Headless Chrome.** Started with a visible browser window, which seemed more intuitive. Hit a problem: on Retina displays, the visible Chrome window and the tool's synthetic viewport were two separate realities. The tool's screenshots looked correct. The visible window showed layout problems. The tool was demonstrating the exact problem it was built to solve. Switched to headless: one authoritative viewport, no platform-specific split.
 
-**Structured output, not raw CDP.** The raw CDP response is enormous and full of noise — CSS reset rules, Tailwind variable declarations, generic element rules that match everything. Filtered to what's actually useful: rules with specific selectors, no CSS custom property declarations, clean source attribution. The output went from ~127k characters to ~2k on a real component.
+**Structured output, not raw CDP.** The raw CDP response is enormous and full of noise: CSS reset rules, Tailwind variable declarations, generic element rules that match everything. Filtered to what's actually useful: rules with specific selectors, no CSS custom property declarations, clean source attribution. The output went from ~127k characters to ~2k on a real component.
 
-**Node.js.** Native for MCP servers. No build step. CDP libraries mature. Straightforward.
+**Node.js.** Native for MCP servers, no build step, and mature CDP libraries.
 
 ---
 
@@ -132,13 +132,13 @@ One browser, one page, one CDP session per MCP server instance. Browser stays op
 
 ---
 
-## What I didn't build — and why
+## What I didn't build, and why
 
 **Viewport matching.** The tool's headless Chrome at 1440px doesn't match every user's actual browser viewport. This matters for screenshots; it doesn't affect CSS cascade data. Building a sync mechanism (a local server, a console one-liner that writes a file) adds infrastructure complexity for the least-important tool. Accepted as a known limitation, documented it.
 
-**Live style injection.** The obvious next step: `set_styles(selector, properties)` — write directly to the live browser via CDP, see the change instantly, no file save or hot reload. Not built yet because the read side needed to be solid and trusted first. The architecture already supports it.
+**Live style injection.** The obvious next step: `set_styles(selector, properties)` to write directly to the live browser via CDP, see the change instantly, no file save or hot reload. Not built yet because the read side needed to be solid and trusted first. The architecture already supports it.
 
-**Browser extension handoff.** Drag a rectangle over any element in your real browser, capture the visual + DOM + styles, send directly to the AI session. One gesture replaces the manual copy-paste entirely. Phase 2 — depends on the MCP server existing first.
+**Browser extension handoff.** Drag a rectangle over any element in your real browser, capture the visual + DOM + styles, send directly to the AI session. One gesture replaces the manual copy-paste entirely. Planned for after the server existed.
 
 **Multiple selectors, batch inspection.** Came up. Rejected. The single-element inspection workflow is the right scope for Phase 1. Complexity later if there's demand.
 
@@ -148,7 +148,7 @@ One browser, one page, one CDP session per MCP server instance. Browser stays op
 
 Any tool that launches its own separate browser has a built-in gap: what it captures isn't exactly what the user's real browser shows. Playwright has this. Cypress has this. Every CDP-based tool has this.
 
-The specific failure in v2.x: headless Chrome at 1440px can land on the wrong side of a responsive breakpoint compared to the user's actual browser. Worse — and this turned out to be the real problem — a managed browser can't see the state behind a click. Deep routes in SPAs, panels the user has opened, modals mid-interaction, feature-flagged views: all invisible to a tool that loads a URL fresh from nothing.
+The specific failure in v2.x: headless Chrome at 1440px can land on the wrong side of a responsive breakpoint compared to the user's actual browser. Worse, and this turned out to be the real problem, a managed browser can't see the state behind a click. Deep routes in SPAs, panels the user has opened, modals mid-interaction, feature-flagged views: all invisible to a tool that loads a URL fresh from nothing.
 
 Every real-world testing session logged the same capability gap in different language. It was the thing.
 
@@ -158,19 +158,35 @@ In v3.0 the tool gained an **attached mode**: instead of launching its own headl
 
 ## What shipped
 
-- **SSL certificate support** — v2.0.2. Headless Chrome now accepts self-signed certificates, so local dev setups running over HTTPS work without configuration.
-- **Ancestor chain analysis** — v2.1.0. The `styles` action walks up to 4 levels of the DOM and returns layout-critical computed styles (overflow, display, sizing, flex context) for each ancestor. Addresses the case where the element looks fine in isolation but a parent has `overflow: hidden` or `width: 0` constraining it.
-- **Smart error guidance + stacking context detection + cross-framework verification** — v2.2.0. When the tool can't find an element, it returns an actionable hint based on the selector shape (CSS Modules hash? portal component? iframe?) rather than a generic "not found." The ancestor chain now flags stacking-context formation. Verified clean against Tailwind JIT, CSS Modules (Next.js), and Emotion.
-- **Attached mode** — v3.0.0. The tool can now inspect a real, visible Chrome instead of a headless one: your real viewport, your SPA's current route, authenticated pages you've logged into. Because Chrome 136+ blocks remote debugging on the default profile, attached mode connects to a *dedicated debug Chrome* (`--remote-debugging-port=9222 --user-data-dir=…`) you set up once and leave running — managed headless remains the zero-setup default and automatic fallback. Respects your window's real viewport (never resizes it) and reports which mode each call used. Three env vars (`BROWSER_INSPECTOR_MODE`, `PORT`, `HOST`) for overrides. Also fixes a long-standing `diff` bug where the baseline could quietly go stale if the tab navigated between calls.
+- **SSL certificate support** (v2.0.2). Headless Chrome now accepts self-signed certificates, so local dev setups running over HTTPS work without configuration.
+- **Ancestor chain analysis** (v2.1.0). The `styles` action walks up to 4 levels of the DOM and returns layout-critical computed styles (overflow, display, sizing, flex context) for each ancestor. Addresses the case where the element looks fine in isolation but a parent has `overflow: hidden` or `width: 0` constraining it.
+- **Smart error guidance, stacking context detection, cross-framework checks** (v2.2.0). When the tool can't find an element, it returns an actionable hint based on the selector shape (CSS Modules hash? portal component? iframe?) rather than a generic "not found." The ancestor chain now flags stacking-context formation. Verified clean against Tailwind JIT, CSS Modules (Next.js), and Emotion.
+- **Attached mode** (v3.0.0). The tool can now inspect a real, visible Chrome instead of a headless one: your real viewport, your SPA's current route, authenticated pages you've logged into. Because Chrome 136+ blocks remote debugging on the default profile, attached mode connects to a *dedicated debug Chrome* (`--remote-debugging-port=9222 --user-data-dir=…`) you set up once and leave running — managed headless remains the zero-setup default and automatic fallback. Respects your window's real viewport (never resizes it) and reports which mode each call used. Three env vars (`BROWSER_INSPECTOR_MODE`, `PORT`, `HOST`) for overrides. Also fixes a long-standing `diff` bug where the baseline could quietly go stale if the tab navigated between calls.
 
-## What's next
+## Where it landed (December 2026)
 
-Approach: build only when there's a demonstrated need. The tool is in the wild — waiting for real user signals before adding features.
+*The short version is on the site: [Google shipped it, so I'm stopping](https://betson-g.github.io/browser-inspector-mcp/parked.html).*
 
-- **Interaction primitives** — `click`, `hover`, `type` so the AI can reach interactive states even when you haven't manually set them up. Scoped carefully to stay on the inspection side of the boundary rather than competing with general browser automation tools.
-- **Live style injection** — the obvious next step after attached mode: `set_styles(selector, properties)` writes directly to the live browser via CDP, the source file stays clean until the result is confirmed. The architecture supports it; the read side had to be solid first.
-- **Browser extension handoff** — drag-to-select any element in your browser, capture visual + DOM + styles, send to AI in one gesture. Has one explicit external validation. Waiting for more signal before building.
-- **Portal and shadow DOM support** — component library elements that render outside their parent (dropdowns, modals, tooltips). On hold until reported.
+The tool did its job for eight months. On November 23, 2026, Google closed [issue #86](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/86), the feature request this project started from. Chrome DevTools MCP's `get_css_styles` now returns matched rules in cascade order, marks overridden declarations, resolves CSS variables, and shows source line numbers. Since Chrome 144 it can also attach to your everyday Chrome after a permission prompt, which Chrome 136 had made impossible for this tool.
+
+The roadmap above filled up too, mostly by other people:
+
+- **Interaction primitives:** Chrome DevTools MCP has `click`, `hover`, `type_text`, and `drag`.
+- **Live style injection and the edit loop:** Onlook, Stagewise, Frontman, Inspector, and JSX Tool all let you change the UI visually and write the code. Three of them are YC companies.
+- **Browser extension handoff:** Agentation, MCP Pointer, and Chrome DevTools MCP's own DevTools comments let you point at an element and send it to the agent.
+
+Usage told the same story: about 1,900 npm downloads in nine months, mostly around releases, 6 GitHub stars, and no issues filed.
+
+So I parked it. The package stays published and keeps working. What's still unique (one call by CSS selector, and the before/after `diff`) doesn't justify a second tool for most people.
+
+The part worth keeping is the habit, so I turned it into a skill: [inspect-before-css](skill/inspect-before-css/SKILL.md). It teaches an agent to find the real element, read the cascade, change the winning rule, and check the browser before saying it's fixed, using whichever browser tool is installed. The checks in it come from the incidents that started this project. When I tested it against Claude with Chrome DevTools MCP, the agent inspected and verified with or without the skill, so it's a checklist, not a product.
+
+Two gaps I'm still watching:
+
+- **Safari and Firefox.** Every CDP tool, this one and Google's included, is Chromium-only.
+- **Design-system checks on the rendered page.** Is this element using tokens or hardcoded values, and does it match the Figma file? A couple of early tools exist; nothing is mature yet.
+
+For a designer, the useful outcome isn't the npm package. I spotted a real gap in March, shipped a working fix in days, and the Chrome DevTools team shipped the same capability eight months later.
 
 ---
 
@@ -194,6 +210,6 @@ Designers and design system contributors who use AI coding tools but don't live 
 
 Frontend engineers who want their AI pair programmer to close the loop on its own — inspect, change, verify — without needing to be walked through what the browser is actually rendering.
 
-Anyone working with component libraries where runtime class names don't match source. Ant Design, Material UI, Radix, Shadcn — anywhere the browser builds a different structure than what's in the JSX.
+Anyone working with component libraries where runtime class names don't match source. Ant Design, Material UI, Radix, shadcn: anywhere the browser builds a different structure than what's in the JSX.
 
 > "That's me — and I hope there are other designers and non-techies out there who find it useful."

@@ -1,23 +1,20 @@
 # browser-inspector-mcp
 
-**Gives your AI coding tool the same CSS visibility you have in browser DevTools.**
+**Lets your AI coding tool see what you see in browser DevTools before it writes CSS.**
 
-A debugging primitive, not a testing tool — no test runner, no pass/fail. Before your AI writes CSS, let it see what's actually in the browser — the real rendered class names, the full cascade of rules, what's winning and why. Same data a human gets from DevTools. Zero manual copy-paste. When something doesn't work, the tool explains why and points toward the likely cause.
+> **Parked, December 2026.** The tool still works and stays on npm, but I'm no longer adding features. On November 23, Google's [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp) shipped `get_css_styles`, which reads the full CSS cascade. That was the gap this tool was built to fill. I wrote up why, what it achieved, and what to use instead: [Google shipped it, so I'm stopping](https://betson-g.github.io/browser-inspector-mcp/parked.html).
 
-**[Full docs and visuals →](https://betson-g.github.io/browser-inspector-mcp)**
+An MCP server that returns the class names the browser actually rendered, every CSS rule that matched an element, and which rule won. Your AI fixes the rule that's actually winning instead of guessing from source files, then checks the browser to confirm the change landed.
 
-<img src="https://betson-g.github.io/browser-inspector-mcp/web/gap-visual.svg" alt="Source file vs live DOM — the class names don't match" width="640">
+**[Site with diagrams](https://betson-g.github.io/browser-inspector-mcp)** · **[How it was built](building.md)**
+
+<img src="https://betson-g.github.io/browser-inspector-mcp/web/gap-visual.svg" alt="The AI writes a rule for .ant-menu-item, but the browser rendered .ant-dropdown-menu-item, so the rule never matches" width="672">
 
 ---
 
-<details>
-<summary><strong>TLDR — I know what I'm doing, just show me the setup</strong></summary>
+## Quick start
 
-<br>
-
-**Requirements:** Node.js 18+, an MCP-compatible AI tool (Claude Code, Cursor, Windsurf, Cline, etc.), a running local dev server.
-
-**Config** (add to your AI tool's MCP config file):
+Requires Node.js 18+, an MCP client (Claude Code, Cursor, Windsurf, Cline, and others), and a page to inspect, usually your local dev server.
 
 ```json
 {
@@ -30,271 +27,100 @@ A debugging primitive, not a testing tool — no test runner, no pass/fail. Befo
 }
 ```
 
-Config file locations:
-- Claude Code: `~/.claude.json`
-- Cursor: `~/.cursor/mcp.json` or `.cursor/mcp.json`
-- Windsurf: `~/.codeium/windsurf/mcp_config.json`
-- Others: wherever your tool reads MCP server config
+| Tool | Where the config goes |
+|---|---|
+| Claude Code | `~/.claude.json`, or run `claude mcp add browser-inspector -- npx -y browser-inspector-mcp` |
+| Cursor | Settings → MCP, or `~/.cursor/mcp.json` |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` |
+| Others | Wherever your client reads MCP server config |
 
-Restart your AI tool. First call, tell your AI what URL your dev server is running on — the browser session persists for the rest of the conversation.
+Restart your AI tool, then mention your dev server URL in your first message. The first run downloads Chromium (about 170MB).
 
-One tool, four actions: `browser_inspect` with `action: "dom"` (rendered DOM), `"styles"` (full CSS cascade), `"diff"` (before/after verification), `"screenshot"` (visual snapshot). Or just describe what you need — Claude picks the right action.
+<details>
+<summary><strong>New to this? Step-by-step setup</strong></summary>
 
-On first use, Puppeteer downloads Chromium (~170MB).
+<br>
+
+You need three things.
+
+**1. Node.js.** It runs this tool on your computer. Open Terminal (Mac) or Command Prompt (Windows) and run `node --version`. If you see a number like `v20.11.0`, you have it. If not, install the "Recommended for most users" version from [nodejs.org](https://nodejs.org).
+
+**2. An AI coding tool.** The app you type into when you ask AI to write code. [Cursor](https://cursor.com) is the gentlest start if you come from design. [Claude Code](https://claude.ai/code) runs in Terminal. Windsurf, Cline, and Continue all work the same way with this tool.
+
+**3. A project running locally.** The tool needs a page to look at, usually your project running at an address like `http://localhost:3000`.
+
+**Add the config.** In Cursor, Settings → MCP has a form for adding a server. In Claude Code, run:
+
+```
+claude mcp add browser-inspector -- npx -y browser-inspector-mcp
+```
+
+For other tools, add the JSON block above to their config file. If the file already has an `"mcpServers"` section, add the `"browser-inspector"` entry inside it rather than replacing what's there.
+
+**Fully quit and reopen your AI tool.** Config only loads on startup, and this is the step people miss.
+
+**First use.** Tell the AI what you're working on and where it runs:
+
+```
+I'm looking at the dashboard at http://localhost:5173. The button styles aren't applying.
+```
+
+You don't call the tool by name. The AI picks it up when the problem involves the browser.
 
 </details>
 
-<details>
-<summary><strong>Teach me — I'm new to this, walk me through everything</strong></summary>
+---
 
-<br>
+## The problem
 
-### Before you start — what you need
+You ask your AI to fix a style. It reads the source files, writes a change, and says it's done. You check the browser and nothing changed. After a few rounds you open DevTools, find the element, copy the HTML, and paste it into the chat. Only then does the AI see what it was dealing with.
 
-This tool connects two things you need to already have set up: an AI coding tool and a web project you're actively working on. Here's what each of those means and how to get them.
+Component libraries like Ant Design, Material UI, and Radix generate their own class names at runtime. Your JSX says `<Dropdown>`. The browser renders `ant-dropdown-menu-item`. The AI writes CSS for `.ant-menu-item` because that's the class in the docs, and the rule never applies.
+
+Even when the AI targets the right element, it can't tell whether its change landed. Did the rule apply? Did something override it? Was `font-weight` already 400 and the text only looked bold? Without the browser, every answer is a guess.
+
+I wrote up three versions of this failure, with analogies (a tailor working from the pattern instead of the suit, an aerial adjusted by shouting through a window, a doctor prescribing without an exam), in [building.md](building.md#three-ways-the-problem-shows-up).
 
 ---
 
-#### 1. Node.js (the engine that runs this tool)
+## One tool, four actions
 
-Node.js is a program that lets your computer run JavaScript outside of a browser. npm and npx — the commands used to install and run this tool — come included with Node.js.
+The AI calls `browser_inspect` and picks the action from context.
 
-**Do you already have it?** Open Terminal (Mac) or Command Prompt (Windows) and type:
-```
-node --version
-```
-If you see a version number like `v20.11.0`, you're good. If you get an error, you need to install it.
+| Action | Returns | Use it |
+|---|---|---|
+| `dom` | The rendered HTML for a selector: real class names, nesting, attributes | Before writing CSS, to find the element the browser actually built |
+| `styles` | Every matched rule with stylesheet and line number, which declarations are active or overridden, plus layout-critical styles from up to four ancestors (overflow, sizing, flex, stacking contexts) | When a style isn't showing up |
+| `diff` | Computed styles before and after an edit. The first call saves a baseline; the second lists what changed, or says nothing did | After an edit, to confirm it landed |
+| `screenshot` | A cropped image of one element, returned inline | When the AI needs to see the element, not just its values |
 
-**Install it:** Download from [nodejs.org](https://nodejs.org) — get the LTS version (the one labeled "Recommended for most users"). Run the installer. That's it.
-
----
-
-#### 2. An AI coding tool
-
-This is the tool you type into when asking AI to write or fix code. This MCP server works with any of the following — you only need one:
-
-| Tool | What it is | Get it |
-|------|------------|--------|
-| **Claude Code** | Anthropic's AI in your terminal | [claude.ai/code](https://claude.ai/code) |
-| **Cursor** | AI-first code editor (like VS Code with AI built in) | [cursor.com](https://cursor.com) |
-| **Windsurf** | AI code editor by Codeium | [codeium.com/windsurf](https://codeium.com/windsurf) |
-| **Cline** | AI coding extension for VS Code | VS Code extension marketplace |
-| **Continue** | Open-source AI coding assistant | [continue.dev](https://continue.dev) |
-
-If you don't have one yet and you're not sure where to start: try **Cursor**. It has the gentlest learning curve if you're coming from a design background.
-
----
-
-#### 3. What MCP is (one sentence)
-
-MCP (Model Context Protocol) is a standard way to give AI tools access to extra capabilities — like a browser, a database, or your file system. This tool is one of those capabilities. You install it by adding a few lines of config to your AI tool, and it shows up automatically in your AI's toolbox.
-
----
-
-#### 4. A web project running locally
-
-This tool inspects CSS in a live browser. That means you need a web project running on your computer — usually a React, Vue, or similar app that you're actively developing.
-
-When you run your project locally, it opens at an address like `http://localhost:5173` or `http://localhost:3000`. That's the URL you'll give this tool.
-
-If you don't have a local project, this tool won't have anything to inspect. It's designed for active development workflows, not for inspecting live public websites.
-
----
-
-### How to install
-
-You don't need to install anything upfront. When you configure your AI tool (next step), it will download and run `browser-inspector-mcp` automatically the first time it's needed using a tool called `npx`.
-
-The first time it runs, it will also download a browser called Chromium (~170MB). This is the headless browser the tool uses to inspect your page — it runs invisibly in the background and has nothing to do with your regular Chrome or Safari.
-
----
-
-### How to configure your AI tool
-
-You need to add a small piece of configuration — a JSON block — to a file on your computer. JSON is just a structured text format. The block looks like this:
-
-```json
-{
-  "mcpServers": {
-    "browser-inspector": {
-      "command": "npx",
-      "args": ["-y", "browser-inspector-mcp"]
-    }
-  }
-}
-```
-
-The file you add it to depends on which AI tool you're using. Find yours below.
-
-**Important:** If the config file already has other content in it, you're adding to it — not replacing it. See the examples below.
-
----
-
-#### Claude Code
-
-**File location:** `~/.claude.json`
-
-The `~` means your home folder. On a Mac, that's `/Users/yourname/`. The file might not exist yet — if it doesn't, create it.
-
-Open Terminal and run:
-```
-open -e ~/.claude.json
-```
-This opens the file in TextEdit. If the file didn't exist, create a new one and paste:
-
-```json
-{
-  "mcpServers": {
-    "browser-inspector": {
-      "command": "npx",
-      "args": ["-y", "browser-inspector-mcp"]
-    }
-  }
-}
-```
-
-If the file already has content, find the `"mcpServers"` section and add the `"browser-inspector"` block inside it. Don't delete what's already there.
-
-Save the file, then **quit and reopen Claude Code**.
-
----
-
-#### Cursor
-
-**File location:** `~/.cursor/mcp.json` (applies to all your projects)
-or `.cursor/mcp.json` inside a specific project folder (applies to that project only)
-
-In Cursor, go to: **Settings → MCP** — there's usually a UI to add MCP servers directly, which is easier than editing the file manually. If you prefer to edit the file, add the same JSON block above.
-
-**Restart Cursor** after saving.
-
----
-
-#### Windsurf
-
-**File location:** `~/.codeium/windsurf/mcp_config.json`
-
-Open the file, add the same JSON block, save, and **restart Windsurf**.
-
----
-
-#### Cline (VS Code extension)
-
-In VS Code with Cline installed: open the Cline sidebar → click the settings icon → find "MCP Servers" → add a new server with the command `npx` and args `["-y", "browser-inspector-mcp"]`.
-
----
-
-#### Other tools (Continue, OpenCode, Codex, etc.)
-
-Any MCP-compatible tool accepts the same config block. Find where your tool stores its MCP server configuration and add it there.
-
----
-
-### How to use it
-
-Once configured, the tools are available automatically. You don't call them by name — just describe what you're working on.
-
-**Starting a session:** Tell your AI what URL your dev server is running on:
-
-```
-I'm working on the dashboard at http://localhost:5173 — the button styles aren't applying correctly.
-```
-
-The AI will use the tools it needs. The browser session stays open for the whole conversation — you only need to mention the URL once.
-
-**What the AI does behind the scenes:**
+A typical run:
 
 ```
 You:  "The icon in the panel header isn't picking up the brand color"
 
-AI:   → browser_inspect(action="dom", selector=".panel-header")
-        sees the real rendered class names, finds the icon is <span class="panel__header-icon">
-      → browser_inspect(action="styles", selector=".panel__header-icon", properties=["color"])
-        sees there's an explicit color rule on the icon overriding the parent
-      → fixes the right rule, first try
+AI:   browser_inspect(action="dom", selector=".panel-header")
+        → the icon is <span class="panel__header-icon">, with its own class
+      browser_inspect(action="styles", selector=".panel__header-icon", properties=["color"])
+        → .panel__header-icon sets its own color, overriding the parent
+      edits that rule
+      browser_inspect(action="diff", selector=".panel__header-icon")
+        → color changed. Done.
 ```
 
-No DevTools. No copy-paste. No back-and-forth.
-
-</details>
+Tested against Tailwind (JIT and v4), CSS Modules (Next.js), and Emotion.
 
 ---
 
-## The problem this solves
+## Which Chrome the tool uses
 
-### What normally happens
+The tool runs in one of two modes and picks automatically. Every response says which mode it used.
 
-You ask your AI tool to fix a styling issue. It reads the source files, writes a CSS change, and applies it. You check the browser. Still wrong. The AI tries again. Still wrong. After a few rounds, you open DevTools yourself, find the actual element, copy the HTML, paste it back into the chat — and only then does the AI understand what it was actually dealing with.
+**Managed (default, no setup).** The tool starts its own headless Chrome at 1440×900 and opens whatever URL you give it. Screenshots won't match your window size, but `dom`, `styles`, and `diff` are accurate either way.
 
-That manual copy-paste step? That's the gap this tool closes.
+**Attached (opt-in).** The tool connects to a Chrome window you launched with a debug port, so it sees your real viewport, your current route, and pages you've signed into.
 
-### Why it keeps happening
-
-AI reads source files. Browsers render something different.
-
-Modern component libraries like Ant Design, Material UI, and Radix generate their own class names at runtime — names that don't appear anywhere in your source code. Your JSX says `<Menu>`. The browser renders `ant-dropdown-menu-item-container`. The AI writes CSS for `ant-menu-item` because that's what it found in the source. The rule never applies.
-
-There's also a second problem: even when the AI targets the right element, it can't confirm whether its change landed. Did the CSS apply? Did something override it? Was `font-weight` already bold, or just appearing that way? Without DevTools, every answer is a guess.
-
-### Three ways this plays out
-
-**Problem 1 — Reading the recipe, not the dish**
-
-A tailor studies the original design pattern for a suit — the flat paper template. They know every seam. But the suit in front of them was made by someone else who made modifications. The pattern is not what was built.
-
-That's AI reading CSS source files. It's reading the original pattern. The browser rendered something different. The AI keeps altering the wrong seam.
-
-*The inspector is the fitting room. You check what was actually built before you touch it.*
-
-**Problem 2 — Adjusting the aerial blind**
-
-You're in the backyard adjusting a TV aerial. Someone inside is watching the picture. Every time you move it, you shout "better or worse?" and wait. Each adjustment is a round trip.
-
-That's the push-check-push cycle. The AI makes a change. You walk to the browser. You look. You come back and type what you saw. Each loop is a round trip with no direct connection between the person holding the aerial and the person watching the screen.
-
-*This tool is the wire. The AI checks the result itself, without you walking back and forth.*
-
-**Problem 3 — Treating the wrong patient**
-
-A doctor sees someone who looks pale and tired. Without examining them, they assume iron deficiency and prescribe accordingly. Six weeks later, nothing's changed. It was thyroid all along.
-
-The AI looks at text that appears bold in a screenshot. It assumes `font-weight` is set high. It tries to override it. But the value was 400 — the text just rendered that way at that size. The AI spent the session solving a problem that didn't exist.
-
-*Inspect before you prescribe. The computed value is the examination.*
-
----
-
-## Who it's for
-
-**Designers who use AI coding tools** — Cursor, Claude Code, Windsurf, Cline. You think and verify visually. Opening DevTools and pasting HTML back into a chat is a jarring context switch that breaks your flow. This removes that step entirely.
-
-**Frontend engineers** who want their AI pair programmer to close the loop on its own — inspect, change, verify — without needing to be walked through what the browser is actually rendering.
-
-**Design system contributors** working with component libraries where runtime class names don't match source. Ant Design, Material UI, Radix, Shadcn — anywhere the browser builds a different structure than what's in the JSX.
-
-**Anyone debugging CSS** who has ever said "why isn't this applying?" and wished the AI could just look at the browser instead of guessing.
-
----
-
-## Works alongside claude --chrome
-
-Anthropic's `claude --chrome` integration lets Claude Code navigate, click, fill forms, and take screenshots in your live browser. browser-inspector-mcp does something different: it reads the CSS cascade — which rule is winning, where it came from, why a style isn't applying.
-
-They're for different jobs. A good workflow: use `claude --chrome` to navigate to the state you want to inspect, then use browser-inspector-mcp to debug the CSS. Neither tool replaces the other.
-
----
-
-## Which Chrome does the tool use?
-
-The tool runs in one of two modes and picks automatically:
-
-**Managed (zero setup — the default).** Do nothing and the tool launches its own headless Chrome behind the scenes. Great for inspecting any public URL or a local dev server with no configuration at all. Viewport is a fixed 1440×900.
-
-**Attached (opt-in — richer).** The tool connects to a real, visible Chrome you control: your real viewport, your real client-side routes, and you can sign into your app so it inspects authenticated, stateful pages. There's one important catch worth understanding up front:
-
-> **Chrome won't let anything debug your everyday profile.** Since Chrome 136 (a deliberate [security change](https://developer.chrome.com/blog/remote-debugging-port)), the `--remote-debugging-port` flag is ignored unless Chrome is *also* launched with a separate profile directory. So attached mode can't use your main Chrome with your existing tabs — it uses a **dedicated debug Chrome** you set up once. Think of it as a second Chrome that's yours to inspect in: sign into your apps there once and it stays logged in.
-
-Set it up once, leave it running, and the tool connects automatically:
+Since Chrome 136, Chrome ignores `--remote-debugging-port` on your default profile ([Chrome's security change](https://developer.chrome.com/blog/remote-debugging-port)). Attached mode therefore needs a separate profile: a second Chrome you keep for debugging, where you sign in once and stay signed in. Launch it like this and leave it running:
 
 **macOS**
 ```bash
@@ -315,74 +141,76 @@ google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/.chrome-debug-
   --user-data-dir=%LOCALAPPDATA%\chrome-debug-profile
 ```
 
-The `--user-data-dir` is **required** — without it, Chrome 136+ silently ignores the debug port and the tool falls back to managed. Use a **stable** path like the one above (a persistent folder), **not `/tmp`**, which gets wiped between runs so the profile opens blank every time. Tip: alias the command so it's one keystroke, and just keep this Chrome open while you work.
+Without `--user-data-dir`, Chrome silently ignores the debug port and the tool falls back to managed. Use a folder that persists, not `/tmp`, or the profile starts blank every time.
 
-The tool tries attached first and falls back to managed if the debug Chrome isn't running — and **every response tells you which mode it used**, so you're never guessing which Chrome you're looking at.
+In attached mode, if you pass a `url` that doesn't match an open tab, the tool inspects your active tab and warns you. Pass `openInNewTab: true` to open the URL in a new tab instead.
 
 ### Environment variables
 
-Set these under your AI tool's MCP config (the `env` block alongside `command` and `args`):
+Set these in the `env` block next to `command` and `args` in your MCP config.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `BROWSER_INSPECTOR_MODE` | `auto` | `auto` tries attached then falls back. `attached` errors out if Chrome isn't reachable on the port. `managed` uses internal headless Chrome only (the v2.x behavior). |
-| `BROWSER_INSPECTOR_PORT` | `9222` | Port to connect to. |
-| `BROWSER_INSPECTOR_HOST` | `127.0.0.1` | Hostname. Rarely needs changing. |
+| `BROWSER_INSPECTOR_MODE` | `auto` | `auto` tries attached, then falls back to managed. `attached` errors if Chrome isn't reachable. `managed` only uses the built-in headless Chrome. |
+| `BROWSER_INSPECTOR_PORT` | `9222` | Debug port to connect to |
+| `BROWSER_INSPECTOR_HOST` | `127.0.0.1` | Host to connect to |
 
 ---
 
-## One tool, four actions
+## Where it landed
 
-### `dom` — See what the browser actually built
+In March 2026, no AI browser tool returned the CSS cascade. Google's Chrome DevTools MCP had an [open feature request](https://github.com/ChromeDevTools/chrome-devtools-mcp/issues/86) for it, and other tools returned computed values only. I shipped v1 on March 12, ancestor analysis and error guidance in April (v2.2), and attached mode in June (v3).
 
-Before the AI writes any CSS, it calls this. Returns the real rendered HTML — actual runtime class names, actual DOM structure — for any element you point it at.
+On November 23, Google closed that request. Chrome DevTools MCP's `get_css_styles` now returns matched rules in cascade order, marks overridden declarations, resolves CSS variables, and includes source line numbers. Since Chrome 144 it can also attach to your everyday Chrome after a permission prompt, which this tool can't do.
 
-This is the fitting room. The AI checks what was actually built before touching it.
+Two things here still aren't covered elsewhere: one call by CSS selector instead of a snapshot plus element ID, and the before/after `diff`. Neither justifies a second tool for most people, so the project is parked. The package stays published and keeps working.
 
-### `styles` — See every CSS rule and who's winning
+Ideas I'm still watching, in case they become real gaps:
 
-When a style change isn't showing up, this returns the full CSS cascade for an element: every rule that matched, in order, where it came from (stylesheet + line number), and which properties are active vs overridden.
-
-Also walks up to 4 levels of ancestor elements and returns their layout-critical computed styles — overflow, sizing, flex context. Useful when the constraint isn't on the element itself but on a parent.
-
-The AI can see whether your rule even reached the element, whether something is overriding it, and exactly where the winning rule is defined.
-
-### `diff` — Confirm a change actually landed
-
-Before/after style comparison. First call saves a snapshot. Second call — after a CSS change — shows exactly which properties changed and by how much. If nothing changed, it says so explicitly.
-
-This is how the AI knows its fix worked without you checking the browser manually.
-
-### `screenshot` — Visual snapshot of any element
-
-Returns a cropped screenshot of any element. The AI receives the image inline and can see what it's working with.
-
-In attached mode the screenshot reflects exactly what you see — same viewport, same state, same everything. In managed fallback mode the screenshot renders at 1440×900 in a headless browser, so it may not match what you see in your own Chrome at your current window size. The CSS data actions (`dom`, `styles`, `diff`) return accurate data in either mode.
-
-### `openInNewTab` — optional modifier for attached mode
-
-When the tool is attached to your Chrome and you pass a `url` that isn't matched against any open tab, by default it inspects your active tab and adds a warning. If you'd rather have the tool pop a fresh tab for a specific URL — say, a public site you want inspected without touching your current tabs — pass `openInNewTab: true`. Only applies in attached mode; ignored otherwise.
+- **Safari and Firefox.** Every CDP tool, including this one and Google's, is Chromium-only.
+- **Design-system checks on the rendered page.** Is this element using tokens or hardcoded values, and does it match the Figma design? Early tools exist, nothing mature yet.
 
 ---
 
-## Requirements
+## The skill: inspect-before-css
 
-- Node.js 18 or higher — [nodejs.org](https://nodejs.org)
-- An MCP-compatible AI coding tool (Claude Code, Cursor, Windsurf, Cline, Continue, OpenCode, Codex, or any other)
-- A web project running locally that you want to inspect
+The habit behind this tool fits in one file: find the real element, read the cascade, change the rule that wins, then check the browser again before saying it's fixed. [`skill/inspect-before-css/SKILL.md`](skill/inspect-before-css/SKILL.md) is that checklist as a Claude Code skill, plus the order to check things when a style "isn't applying." The checks come from real debugging sessions. It works with Chrome DevTools MCP, this tool, or Claude in Chrome.
 
-Works with any CSS approach — tested against Tailwind JIT, CSS Modules (Next.js), and Emotion.
+When I tested Claude with Chrome DevTools MCP on a planted CSS bug, it inspected and verified the fix with or without the skill. Current agents already have the habit, so treat this as a written-down checklist for agents that skip steps.
+
+Install it for Claude Code:
+
+```bash
+mkdir -p ~/.claude/skills/inspect-before-css
+curl -fsSL https://raw.githubusercontent.com/betson-g/browser-inspector-mcp/main/skill/inspect-before-css/SKILL.md \
+  -o ~/.claude/skills/inspect-before-css/SKILL.md
+```
+
+Pair it with Google's server:
+
+```bash
+claude mcp add chrome-devtools -- npx chrome-devtools-mcp@latest
+```
+
+Other agents can read the same file as instructions.
 
 ---
 
-## What's coming
+## Better tools for other jobs
 
-- **Interaction primitives** — `click`, `hover`, `type` so the AI can reach interactive states (open menus, focus rings, hover effects) even when you haven't manually set them up in your own browser. Scoped carefully to avoid overlapping with general-purpose browser automation tools.
-- **Live style injection** — AI writes directly to the browser via CDP, you see the change instantly, source file only gets touched once the result is confirmed. No file save or hot reload in the loop.
-- **Portal and shadow DOM support** — component library elements that render outside their parent (dropdowns, modals, tooltips).
+If you need more than the skill and this tool cover, these are the strongest options as of December 2026.
+
+| If you want to | Use |
+|---|---|
+| Read the cascade, DOM, network, console, and performance in one server | [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp) (Google, free) |
+| Debug the Chrome window you already have open | Chrome DevTools MCP with `--autoConnect` (Chrome 144+), or [Claude in Chrome](https://code.claude.com/docs/en/chrome) |
+| Point at elements and send notes to your agent | [Agentation](https://github.com/benjitaylor/agentation) (free) or [MCP Pointer](https://github.com/etsd-tech/mcp-pointer) (MIT) |
+| Edit your UI visually and have the code written for you | [Onlook](https://github.com/onlook-dev/onlook) or [Stagewise](https://github.com/stagewise-io/stagewise) (open source), or [Frontman](https://github.com/frontman-ai/frontman) and [Inspector](https://www.tryinspector.com/) (paid plans) |
+| Compare the build against the Figma design | Figma's MCP server, plus a screenshot check in the loop |
+| Test in Firefox and Safari, or write tests that run in CI | [Playwright MCP](https://playwright.dev/docs/getting-started-mcp) |
 
 ---
 
 ## License
 
-MIT
+MIT. Built by Betson George, a designer who wanted the AI to look first.

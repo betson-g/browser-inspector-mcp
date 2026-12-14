@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Google shipped it, so I'm stopping · browser-inspector-mcp</title>
+  <meta name="description" content="Why I parked browser-inspector-mcp in December 2026, what it achieved, and what I'd use instead.">
+  <link rel="icon" type="image/png" sizes="32x32" href="web/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="web/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="web/apple-touch-icon.png">
+  <meta property="og:image" content="web/icon-512.png">
+  <link rel="preload" href="web/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="web/fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="web/site.css">
+</head>
+<body>
+  <div class="page essay">
+
+    <header class="site-header">
+      <a class="back" href="./">← browser-inspector-mcp</a>
+      <button class="theme-toggle" type="button" onclick="toggleTheme(this)" aria-label="Switch color theme">light</button>
+    </header>
+
+    <article>
+      <h1>Google shipped it, so I'm stopping</h1>
+      <p class="essay-meta">December 14, 2026 · Betson George</p>
+
+      <p>I'm parking browser-inspector-mcp. The package stays on npm and keeps working, but I'm not adding features. Google's Chrome DevTools team shipped the thing this tool existed for, and their version will be better maintained than mine. Here's what it was, what it did, and what I'd use now.</p>
+
+      <h2>Why I built it</h2>
+      <p>In March I was fixing a dropdown in a React component library with an AI coding tool. The fix kept not working. After several rounds I opened DevTools, copied the element, and pasted it into the chat. The AI had been styling <code>.ant-menu-item</code>. The browser had rendered <code>.ant-dropdown-menu-item</code>: the same Ant Design component, with different class names inside a dropdown.</p>
+      <p>That copy-paste was the gap. I wanted the AI to read what DevTools shows, specifically the cascade: which rules matched an element and which one won. Google's Chrome DevTools MCP didn't do that yet. There was an open feature request for it. The few tools that came close returned computed values only.</p>
+      <p>I'm a designer, not an engineer, and I built it for my own work.</p>
+
+      <h2>What it did</h2>
+      <ul>
+        <li>The first version took two days. I published it on March 12.</li>
+        <li>Eight releases in three months added ancestor-chain analysis, error messages that explain the likely cause, stacking-context detection, and an attached mode that connects to a real Chrome window.</li>
+        <li>The raw cascade data for one real component ran to about 127,000 characters. The tool cut it to about 2,000, small enough for an AI to use.</li>
+        <li>About 1,900 npm downloads, mostly around releases, and some of those are bots and mirrors. 6 GitHub stars. No issues filed.</li>
+        <li>In June, the Glama MCP directory listed it as the only server doing live CSS cascade inspection.</li>
+        <li>A stranger asked how it handled sandboxing. Answering honestly turned up a real problem, and v3.0.1 fixed it.</li>
+      </ul>
+      <p>Those are small numbers, and that's fine. It was a tool for my own process, and it worked there: I logged five real debugging sessions where the AI kept fixing the wrong element until the inspector showed it the right one.</p>
+      <p>The best lesson came from something I nearly got wrong. Version 3 was supposed to inspect the Chrome you already use. Halfway through testing, Chrome refused. Since Chrome 136, the debug port is ignored on your everyday profile, a security change that stops malware from driving logged-in browsers. I found out after six attempts and one scare where it looked like 88 open tabs had vanished. (They hadn't.) The pitch changed to a dedicated debug profile, and the docs said so plainly.</p>
+
+      <h2>What changed</h2>
+    <figure>
+      <div class="diagram-scroll">
+        <svg viewBox="0 0 640 136" role="img" aria-labelledby="timeline-title timeline-desc">
+          <title id="timeline-title">browser-inspector-mcp, March to December 2026</title>
+          <desc id="timeline-desc">v1 shipped March 12, v2.2 April 9, v3 with attached mode June 13. Google shipped cascade support in Chrome DevTools MCP in November, and the project was parked in December.</desc>
+          <line x1="16" y1="68" x2="624" y2="68" class="d-rule" stroke-width="1"/>
+
+          <g class="d-sans">
+            <!-- Mar 12: above -->
+            <line x1="16" y1="48" x2="16" y2="64" class="d-rule"/>
+            <circle cx="16" cy="68" r="4" class="d-ink"/>
+            <text x="16" y="20" class="d-mono d-faint" font-size="10">MAR 12</text>
+            <text x="16" y="38" class="d-ink" font-size="13" font-weight="600">v1 ships</text>
+
+            <!-- Apr 9: below -->
+            <line x1="80" y1="72" x2="80" y2="88" class="d-rule"/>
+            <circle cx="80" cy="68" r="4" class="d-ink"/>
+            <text x="80" y="104" class="d-mono d-faint" font-size="10">APR 9</text>
+            <text x="80" y="122" class="d-ink" font-size="13" font-weight="600">v2.2: ancestors, errors</text>
+
+            <!-- Jun 13: above -->
+            <line x1="220" y1="48" x2="220" y2="64" class="d-rule"/>
+            <circle cx="220" cy="68" r="4" class="d-ink"/>
+            <text x="220" y="20" class="d-mono d-faint" font-size="10">JUN 13</text>
+            <text x="220" y="38" class="d-ink" font-size="13" font-weight="600">v3: attached mode</text>
+
+            <!-- Nov 23: below, focal -->
+            <line x1="576" y1="72" x2="576" y2="88" class="d-aline"/>
+            <circle cx="576" cy="68" r="5" class="d-accent"/>
+            <text x="576" y="104" text-anchor="end" class="d-mono d-accent" font-size="10">NOV 23</text>
+            <text x="576" y="122" text-anchor="end" class="d-ink" font-size="13" font-weight="600">Google ships the cascade</text>
+
+            <!-- Dec: above -->
+            <line x1="620" y1="48" x2="620" y2="64" class="d-rule"/>
+            <circle cx="620" cy="68" r="4" class="d-muted"/>
+            <text x="624" y="20" text-anchor="end" class="d-mono d-faint" font-size="10">DEC</text>
+            <text x="624" y="38" text-anchor="end" class="d-muted" font-size="13" font-weight="600">Parked</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption>Spacing is to scale. The gap stayed open for eight months.</figcaption>
+    </figure>
+
+      <p>On November 23, Google closed that feature request. Chrome DevTools MCP's <code>get_css_styles</code> returns matched rules in cascade order, marks overridden declarations, resolves CSS variables, and shows source line numbers. Since Chrome 144 it can also attach to your everyday Chrome after a permission prompt, which Chrome 136 had made impossible for my tool.</p>
+      <p>The rest of my roadmap filled up too. Clicking and hovering are in Google's tool. Editing the UI visually and having the code written is what Onlook, Stagewise, Frontman, and two YC startups, Inspector and JSX Tool, now do. Pointing at an element and sending it to your agent is what Agentation and MCP Pointer do.</p>
+      <p>Two things here still aren't covered elsewhere: inspecting by CSS selector in one call, and the before/after diff. Neither is worth a second tool.</p>
+
+      <h2>What I'd use now</h2>
+      <div class="table-wrap">
+        <table class="tools-table">
+          <thead><tr><th>If you want to</th><th>Use</th><th>What it does well</th></tr></thead>
+          <tbody>
+            <tr><td>See why a style isn't applying</td><td><a href="https://github.com/ChromeDevTools/chrome-devtools-mcp">Chrome DevTools MCP</a></td><td>The full cascade, plus DOM, console, network, and performance. From Google, free.</td></tr>
+            <tr><td>Work in the browser window you already have open</td><td><a href="https://code.claude.com/docs/en/chrome">Claude in Chrome</a></td><td>Uses your real tabs and logins. Chrome DevTools MCP can do this too with <code>--autoConnect</code>.</td></tr>
+            <tr><td>Point at an element and tell the agent what's wrong</td><td><a href="https://github.com/benjitaylor/agentation">Agentation</a>, <a href="https://github.com/etsd-tech/mcp-pointer">MCP Pointer</a></td><td>Click, annotate, and the agent gets the exact selector. Free.</td></tr>
+            <tr><td>Edit the UI visually and have the code written</td><td><a href="https://github.com/onlook-dev/onlook">Onlook</a>, <a href="https://github.com/stagewise-io/stagewise">Stagewise</a></td><td>A canvas or browser on top of your real code. Open source. Frontman and Inspector do this on paid plans.</td></tr>
+            <tr><td>Check Firefox and Safari, or run tests in CI</td><td><a href="https://playwright.dev/docs/getting-started-mcp">Playwright MCP</a></td><td>The only one here that covers every browser engine.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>What I'm keeping</h2>
+      <p>The habit: look at what the browser built, change the rule that's actually winning, and check again before calling it fixed. I wrote it up as a skill, <a href="https://github.com/betson-g/browser-inspector-mcp/blob/main/skill/inspect-before-css/SKILL.md">inspect-before-css</a>.</p>
+      <p>Then I tested it. I planted a CSS bug and gave Claude Google's tool, once with the skill and once without. Both runs inspected the page, found both causes, fixed them, and checked the result in the browser. In my test, the agent already had the habit. So the skill is a checklist, not a product. That's fine. The habit was always the point.</p>
+
+      <h2>What's next</h2>
+      <p>I'll keep building. Two gaps I'm still watching: tools like this only work in Chromium, so Safari and Firefox are still guesswork, and nothing mature yet checks the rendered page against a design system. If either becomes a real problem in my own work, I'll start there.</p>
+      <p>It felt good to build this and share it. Now there are better tools, and I'd rather point people to them.</p>
+    </article>
+
+    <footer class="site-footer">
+      <a class="byline" href="https://github.com/betson-g">Betson George</a>
+      <a href="./">browser-inspector-mcp</a>
+      <a href="https://github.com/betson-g/browser-inspector-mcp/blob/main/building.md">How it was built</a>
+    </footer>
+  </div>
+
+  <script>
+    function toggleTheme(btn) {
+      const html = document.documentElement;
+      const isDark = html.getAttribute('data-theme') === 'dark';
+      html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+      btn.textContent = isDark ? 'dark' : 'light';
+    }
+    (function () {
+      const dark = !window.matchMedia('(prefers-color-scheme: light)').matches;
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      const btn = document.querySelector('.theme-toggle');
+      if (btn) btn.textContent = dark ? 'light' : 'dark';
+    })();
+  </script>
+  <script src="web/grid.js"></script>
+</body>
+</html>
